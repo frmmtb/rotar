@@ -21,8 +21,8 @@ rollback, benchmark y borrador de reporte. Ahora se completa y se pule.
 - [x] `rotar/orchestrator.py` con rollback básico y `rotar/cli.py`
 - [x] Mover el rollback a `rotar/rollback.py` registrando cada paso
 - [x] Retomar un incidente si el proceso se cae a la mitad
-- [ ] Rollback de GitHub Actions: GitHub no deja leer el secreto viejo, así que hay que
-  pasarle la credencial vieja a `restore()` desde el orquestador (o desde el `.env`)
+- [x] Rollback de GitHub Actions: como GitHub no deja leer el secreto viejo, el motor de
+  rollback reescribe la credencial vieja desde el orquestador si el snapshot no alcanza
 
 ## Joaquín · consumidores, dashboard, reporte y pitch
 - [x] `rotar/updaters/env_file.py`, `rotar/updaters/github.py`, `rotar/report.py`

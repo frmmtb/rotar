@@ -120,18 +120,41 @@ def perform_rollback(
     # 1. Restaurar cada consumidor en orden inverso.
     for item in reversed(applied_updates):
         try:
-            item.updater.restore(item.snapshot)
-            verified_old = True
+            restore_error: str | None = None
+            try:
+                item.updater.restore(item.snapshot)
+            except Exception as exc:
+                restore_error = redact_value(str(exc), known_secrets)
+
+            verified_old = False
             try:
                 verified_old = bool(item.updater.verify(old_cred))
-            except Exception:
-                verified_old = True
+            except Exception as exc:
+                restore_error = restore_error or redact_value(str(exc), known_secrets)
+
+            # Hay consumidores cuyo snapshot no puede contener el secreto viejo
+            # (GitHub Actions no deja leerlo). En ese caso, o si restaurar el snapshot
+            # falló, reescribimos la credencial vieja que el orquestador tiene en
+            # memoria. El secreto nunca se guarda en disco.
+            rewritten = False
+            if not verified_old:
+                item.updater.write(old_cred)
+                rewritten = True
+                verified_old = bool(item.updater.verify(old_cred))
+
             result.restored_consumers.append(item.name)
+            detail = {
+                "consumer": item.name,
+                "verified_old": verified_old,
+                "restored_by": "write_old_credential" if rewritten else "snapshot",
+            }
+            if restore_error:
+                detail["restore_error"] = restore_error
             db.record_step(
                 incident_id,
                 "ROLLBACK_CONSUMER_RESTORED",
                 ok=verified_old,
-                detail={"consumer": item.name, "verified_old": verified_old},
+                detail=detail,
                 db_path=db_path,
                 known_secrets=known_secrets,
             )

@@ -568,6 +568,52 @@ class NicolasSuiteTests(unittest.TestCase):
             self.assertEqual(res_watch.exit_code, 0)
             self.assertIn("CLOSED", res_watch.stdout)
 
+    def test_rollback_rewrites_old_secret_when_snapshot_cannot_restore(self) -> None:
+        rotator = FakeRotator(initial_secret="pg_old_gh")
+        log: list[str] = []
+
+        class UpdaterSinSecretoEnSnapshot(FakeUpdater):
+            """Imita GitHub Actions: el snapshot no puede contener el secreto viejo."""
+
+            def snapshot(self) -> dict[str, Any]:
+                self.log.append(f"snapshot:{self.name}")
+                return {"remote_updated_at": "2026-12-05T19:00:00Z"}
+
+            def restore(self, snap: dict[str, Any]) -> None:
+                self.log.append(f"restore:{self.name}:noop")
+
+        gh_up = UpdaterSinSecretoEnSnapshot("github_actions", log, rotator.current())
+        bundle = SecretBundle(
+            secret_name="db_tienda",
+            config={},
+            rotator=rotator,
+            updaters=[("github_actions", gh_up)],
+            deployer=FakeDeployer(log),
+            health_checker=FakeHealthChecker(log, fail_new=True),
+        )
+        orch = Orchestrator(
+            bundle_factory=lambda _: bundle,
+            db_path=self.db_path,
+            notifier=lambda *_: None,
+        )
+
+        result = orch.rotate_manual("db_tienda")
+
+        self.assertEqual(result.status, db.STATUS_ROLLED_BACK)
+        self.assertIsNotNone(result.rollback)
+        assert result.rollback is not None
+        self.assertTrue(result.rollback.ok)
+        self.assertEqual(gh_up.state, {"id": "app_blue", "secret": "pg_old_gh"})
+
+        inc = db.get_incident(result.incident_id, db_path=self.db_path)
+        assert inc is not None
+        restore_steps = [
+            step for step in inc["steps"] if step["step"] == "ROLLBACK_CONSUMER_RESTORED"
+        ]
+        self.assertEqual(len(restore_steps), 1)
+        self.assertEqual(restore_steps[0]["detail"]["restored_by"], "write_old_credential")
+        self._assert_no_secrets_in_db(["pg_old_gh", "s3cr3t_new_1"])
+
     def test_rotar_yaml_loads_cleanly(self) -> None:
         yaml_path = Path(__file__).resolve().parent.parent / "rotar.yaml"
         cfg = load_config(yaml_path)
