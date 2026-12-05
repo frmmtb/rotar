@@ -54,3 +54,12 @@ class GitHubActionsUpdater:
     def verify(self, c: Credential) -> bool:
         after = self._updated_at()
         return after is not None and after != getattr(self, "_before", None)
+
+
+def build_updater(consumer_cfg: dict) -> GitHubActionsUpdater:
+    """Fábrica que usa el orquestador (convención en CONTRACT.md)."""
+    return GitHubActionsUpdater(
+        consumer_cfg["repo"],
+        consumer_cfg["secret"],
+        consumer_cfg.get("token_env", "GITHUB_TOKEN"),
+    )

@@ -23,3 +23,13 @@ class ComposeRestartDeployer:
 
     def deploy(self) -> None:
         subprocess.run(["docker", "compose", "-f", self.file, "restart", self.service], check=True)
+
+
+def build_deployer(deploy_cfg: dict) -> HotReloadDeployer | ComposeRestartDeployer:
+    """Fábrica que usa el orquestador (convención en CONTRACT.md)."""
+    if deploy_cfg.get("type") == "hot_reload":
+        return HotReloadDeployer()
+    return ComposeRestartDeployer(
+        deploy_cfg.get("file", "./demo/docker-compose.yml"),
+        deploy_cfg.get("service", "app"),
+    )

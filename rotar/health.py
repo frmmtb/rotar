@@ -27,3 +27,11 @@ class HttpHealth:
                 pass
             time.sleep(0.5)
         return False
+
+
+def build_health_checker(health_cfg: dict) -> HttpHealth:
+    """Fábrica que usa el orquestador (convención en CONTRACT.md)."""
+    return HttpHealth(
+        health_cfg.get("url", "http://localhost:8000/health"),
+        int(health_cfg.get("timeout_s", 30)),
+    )
