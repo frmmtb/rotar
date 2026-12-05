@@ -1,0 +1,27 @@
+[project]
+name = "rotar"
+version = "0.1.0"
+description = "Rota claves filtradas de punta a punta: crea la nueva, actualiza donde se usa, verifica y revoca la vieja, con rollback si algo falla."
+requires-python = ">=3.11"
+dependencies = [
+  "typer>=0.12",
+  "pyyaml>=6",
+  "psycopg[binary]>=3.1",
+  "requests>=2.31",
+  "pynacl>=1.5",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+rotar = "rotar.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["rotar*"]

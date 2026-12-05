@@ -1,0 +1,33 @@
+# Entorno demo de Rotar. Dueño: Martín.
+#   cp demo/app/.env.example demo/app/.env
+#   docker compose -f demo/docker-compose.yml up -d --build
+#   curl localhost:8000/health
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: tienda
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:-admin_demo}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tienda"]
+      interval: 2s
+      retries: 20
+
+  app:
+    build: ./app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: tienda
+      ENV_PATH: /config/.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/config        # Rotar escribe ./app/.env y la app lo relee sola

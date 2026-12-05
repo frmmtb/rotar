@@ -1,0 +1,22 @@
+# Secretos que Rotar sabe rotar y dónde se usan.
+# Las contraseñas de admin y los tokens se leen del entorno, nunca de este archivo.
+secrets:
+  - name: db_tienda
+    provider: postgres
+    connection:
+      host: localhost
+      port: 5432
+      database: tienda
+      admin_user: postgres
+      admin_password_env: PG_ADMIN_PASSWORD
+    strategy: alternating            # app_blue <-> app_green
+    consumers:
+      - type: env_file
+        path: ./demo/app/.env
+        keys: {user: DB_USER, password: DB_PASSWORD}
+      # - type: github_actions        # activar cuando Joaquín tenga el repo de prueba
+      #   repo: frmmtb/rotar-demo-tienda
+      #   secret: DB_PASSWORD
+      #   token_env: GITHUB_TOKEN
+    deploy: {type: hot_reload}       # o {type: compose, file: demo/docker-compose.yml, service: app}
+    health: {url: http://localhost:8000/health, timeout_s: 30}

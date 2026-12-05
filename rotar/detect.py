@@ -1,0 +1,58 @@
+"""Detector de claves filtradas. Dueño: Diego.
+
+Plan A: gitleaks sobre los commits nuevos. Plan B: estas reglas regex.
+Nunca guarda el secreto: devuelve su huella y dónde apareció.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass
+
+from .plugins import fingerprint
+
+RULES = {
+    "postgres_url": re.compile(r"postgres(?:ql)?://(?P<user>[^:\s]+):(?P<secret>[^@\s]+)@"),
+    "env_db_password": re.compile(r"^\+?\s*DB_PASSWORD\s*=\s*(?P<secret>\S+)", re.M),
+    "generic_sk": re.compile(r"\b(?P<secret>sk_(?:live|test)_[A-Za-z0-9]{16,})\b"),
+}
+
+
+@dataclass
+class Finding:
+    rule: str
+    fingerprint: str
+    commit: str
+    file: str
+    secret: str  # solo en memoria: lo usa el identificador para probar si sigue viva
+
+
+def scan_diff(diff: str, commit: str) -> list[Finding]:
+    """Busca secretos en las líneas agregadas de un diff de git."""
+    findings, current_file = [], "?"
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            current_file = line[6:]
+        if not line.startswith("+") or line.startswith("+++"):
+            continue
+        for name, rx in RULES.items():
+            for m in rx.finditer(line):
+                s = m.group("secret")
+                findings.append(Finding(name, fingerprint(s), commit, current_file, s))
+    return findings
+
+
+def new_commits(repo: str, since: str | None) -> list[str]:
+    rng = f"{since}..HEAD" if since else "-1"
+    out = subprocess.run(["git", "-C", repo, "rev-list", rng], capture_output=True, text=True, check=True)
+    return out.stdout.split()
+
+
+def scan_commit(repo: str, commit: str) -> list[Finding]:
+    diff = subprocess.run(["git", "-C", repo, "show", "--format=", commit],
+                          capture_output=True, text=True, check=True).stdout
+    return scan_diff(diff, commit)
+
+# TODO(Diego): rotar watch -> cada 5 s: git pull, new_commits(), scan_commit(),
+#              identify(), db.create_incident() y llamar al orquestador.
+# TODO(Diego): integrar gitleaks (`gitleaks detect --log-opts=<rango> --report-format json`)
