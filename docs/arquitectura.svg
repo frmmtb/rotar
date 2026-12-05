@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 664" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="760" height="664" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8f8f84"/></marker></defs>
+<text x="24" y="32" font-size="15" font-weight="600" fill="#1f1f1f" text-anchor="start">La clave vieja solo se revoca cuando la nueva ya está verificada</text>
+<text x="24" y="52" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="start">✔ medido hoy · (por probar): código listo · borde punteado: próximo conector</text>
+<g fill="none" stroke="#8f8f84" stroke-width="1.25"><path d="M109 124V144M319 124V144M516 124V144M109 144H516"/><path d="M234 144V164" marker-end="url(#a)"/><path d="M344 192H368" marker-end="url(#a)"/><path d="M478 220V252" marker-end="url(#a)"/><path d="M588 280H676V220" marker-end="url(#a)"/><path d="M356 348V372M107 372H653"/><path d="M107 372V396" marker-end="url(#a)"/><path d="M289 372V396" marker-end="url(#a)"/><path d="M471 372V396" marker-end="url(#a)"/><path d="M653 372V396" marker-end="url(#a)"/><path d="M700 396V300H588" stroke-dasharray="5 4" marker-end="url(#a)"/></g>
+<text x="694" y="362" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="end">falla → rollback</text>
+<rect x="24" y="76" width="170" height="48" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="109" y="104" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Commit en GitHub</text>
+<rect x="214" y="76" width="210" height="48" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="319" y="104" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Alerta de secret scanning</text>
+<rect x="444" y="76" width="144" height="48" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="516" y="104" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Logs y CI</text>
+<rect x="124" y="164" width="220" height="56" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="234" y="188" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Detector</text>
+<text x="234" y="206" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">gitleaks + regex · solo huella</text>
+<rect x="368" y="164" width="220" height="56" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="478" y="188" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Identificador</text>
+<text x="478" y="206" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">¿es nuestra? ¿sigue viva?</text>
+<rect x="616" y="164" width="120" height="56" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="676" y="188" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">rotar.db</text>
+<text x="676" y="206" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">diario de pasos</text>
+<rect x="124" y="252" width="464" height="96" rx="8" fill="#2f6fde" fill-opacity="0.12" stroke="#2f6fde" stroke-width="2"/>
+<text x="140" y="276" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="start">Orquestador (máquina de estados)</text>
+<text x="140" y="298" font-size="11.5" font-weight="400" fill="#1f1f1f" text-anchor="start">nueva → consumidores → despliegue → verificación → revocar vieja</text>
+<text x="140" y="316" font-size="11.5" font-weight="600" fill="#1f1f1f" text-anchor="start">Regla: nunca revocar antes de verificar</text>
+<text x="140" y="334" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="start">Si algo falla: rollback y todo queda como estaba</text>
+<rect x="24" y="396" width="166" height="88" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="107" y="420" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Rotadores</text>
+<text x="107" y="440" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">Postgres ✔ blue ↔ green</text>
+<text x="107" y="458" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">AWS, Vault (próx.)</text>
+<rect x="206" y="396" width="166" height="88" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="289" y="420" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Actualizadores</text>
+<text x="289" y="440" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">.env ✔ medido</text>
+<text x="289" y="458" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">GitHub (por probar)</text>
+<rect x="388" y="396" width="166" height="88" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="471" y="420" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Despliegue</text>
+<text x="471" y="440" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">recarga en caliente ✔</text>
+<text x="471" y="458" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">compose (por probar)</text>
+<rect x="570" y="396" width="166" height="88" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="653" y="420" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Verificación</text>
+<text x="653" y="440" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">/health ✔</text>
+<text x="653" y="458" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">conexión directa ✔</text>
+<rect x="16" y="508" width="728" height="104" rx="8" fill="#f1f0ec" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="32" y="530" font-size="11.5" font-weight="600" fill="#1f1f1f" text-anchor="start">Salidas · leen el diario rotar.db</text>
+<rect x="32" y="540" width="160" height="56" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="112" y="564" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Atacante (demo)</text>
+<text x="112" y="582" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">✔ → ✘ en vivo</text>
+<rect x="212" y="540" width="160" height="56" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="292" y="564" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Dashboard</text>
+<text x="292" y="582" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">contador de exposición</text>
+<rect x="392" y="540" width="160" height="56" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="472" y="564" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Reporte</text>
+<text x="472" y="582" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">Chile · NIS2 · SEC</text>
+<rect x="572" y="540" width="160" height="56" rx="8" fill="#ffffff" stroke="#8f8f84" stroke-width="1.25"/>
+<text x="652" y="564" font-size="13" font-weight="600" fill="#1f1f1f" text-anchor="middle">Benchmarks</text>
+<text x="652" y="582" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="middle">0 errores · 0 s caída</text>
+<text x="24" y="644" font-size="11.5" font-weight="400" fill="#5f5f5f" text-anchor="start">Tiempo medido por paso (mediana de 5): crear 24 ms · consumidores 3 ms · recarga 202 ms · verificar 5 ms · revocar 8 ms</text>
+</svg>

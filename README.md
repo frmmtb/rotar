@@ -22,17 +22,13 @@ Detalle y método: [bench/RESULTADOS.md](bench/RESULTADOS.md).
 
 ## Cómo funciona
 
-```
-commit filtrado → detector → identificador → ORQUESTADOR
-                                               ├─ crea credencial nueva (app_blue ↔ app_green)
-                                               ├─ actualiza consumidores (.env, GitHub Actions)
-                                               ├─ despliega (recarga en caliente)
-                                               ├─ verifica (/health + conexión directa)
-                                               ├─ revoca la vieja y corta sus sesiones
-                                               └─ si algo falla: rollback, todo queda como estaba
-```
+![Arquitectura de Rotar](docs/arquitectura.svg)
 
-Cada proveedor y cada consumidor es un plugin (`rotar/plugins.py`). Reglas: [CONTRACT.md](CONTRACT.md).
+**El core:** la clave vieja nunca se revoca antes de que la nueva esté verificada. Una rotación
+completa dura ~240 ms. Cada proveedor y cada consumidor es un plugin (`rotar/plugins.py`).
+
+Detalle, tiempos por paso, estado de cada pieza y decisiones de diseño:
+[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Reglas entre piezas: [CONTRACT.md](CONTRACT.md).
 
 ## Probarlo
 
