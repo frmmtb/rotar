@@ -9,11 +9,17 @@ Mide, con tráfico real contra la app demo:
   - si el sistema queda consistente cuando algo falla (rollback)
 
 Estrategias comparadas (se emula la ESTRATEGIA, no el producto de cada empresa):
-  revocar_primero  -> revocación en un clic sin actualizar consumidores
-                      (ej.: el botón de revocar de un scanner). La app queda caída
-                      hasta que una persona configura una clave nueva.
+  revocar_primero  -> el flujo de GitGuardian: botón "Revoke" que invalida el secreto al
+                      instante, y después una persona cambia el valor en el vault/config.
+                      La app queda caída hasta que la clave nueva llega.
   cambio_en_lugar  -> script típico: cambia la contraseña del mismo usuario y después
                       actualiza el .env. Hay una ventana con la clave nueva aún no desplegada.
+  aws_usuarios_alternados -> la rotación "alternating users" de AWS Secrets Manager:
+                      activa el otro usuario con clave nueva y actualiza la app, pero según
+                      la documentación de AWS, después de rotar AMBAS credenciales siguen
+                      válidas. Sin caída, pero la clave filtrada sigue viva.
+                      (La rotación "single user" de AWS y los roles estáticos de Vault cambian
+                      la clave del mismo usuario: es la estrategia cambio_en_lugar.)
   rotar            -> Rotar: usuario alternado, consumidores, verificación y recién
                       ahí revoca la vieja.
 
@@ -162,6 +168,20 @@ def cambio_en_lugar(updater: EnvFileUpdater) -> int:
     return 1  # alguien tiene que correr el script
 
 
+def aws_usuarios_alternados(updater: EnvFileUpdater) -> int:
+    """Rotación "alternating users" de AWS Secrets Manager: el otro usuario recibe una clave nueva
+    y la app pasa a usarlo, pero la credencial anterior NO se revoca (AWS la deja válida hasta la
+    próxima rotación). Se emula en el mejor caso para AWS: rota en el instante de la detección."""
+    current = read_env()["DB_USER"]
+    other = "app_green" if current == "app_blue" else "app_blue"
+    new = secrets.token_urlsafe(24)
+    with admin() as con:
+        con.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(sql.Identifier(other), sql.Literal(new)))
+    updater.write({"id": other, "secret": new, "meta": {}})
+    time.sleep(0.2)  # la app relee el .env (misma recarga en caliente que usa Rotar)
+    return 0  # rotación automática programada
+
+
 def rotar(updater: EnvFileUpdater) -> int:
     bundle = SecretBundle(
         secret_name="db_tienda",
@@ -178,7 +198,8 @@ def rotar(updater: EnvFileUpdater) -> int:
     return 0
 
 
-STRATEGIES = {"revocar_primero": revocar_primero, "cambio_en_lugar": cambio_en_lugar, "rotar": rotar}
+STRATEGIES = {"revocar_primero": revocar_primero, "cambio_en_lugar": cambio_en_lugar,
+              "aws_usuarios_alternados": aws_usuarios_alternados, "rotar": rotar}
 
 
 # --------------------------------------------------------------------- ejecución
@@ -209,6 +230,7 @@ def run_once(name: str, rps: int) -> dict:
         "duracion_s": round(finished_at - detected_at, 2),
         "latencia_p95_ms": round(1000 * statistics.quantiles(lat, n=20)[18], 1) if len(lat) > 20 else None,
         "pasos_humanos": human_steps,
+        "clave_filtrada_viva_al_final": attacker.denied_at is None,
         "app_sana_al_final": healthy,
     }
 
