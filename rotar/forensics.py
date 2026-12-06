@@ -1,6 +1,6 @@
 """Evidencia forense desde el log de Postgres: quién usó la clave filtrada y quién la sigue intentando.
 
-Requiere log_connections=on y log_line_prefix='%m %h %u ' (ver demo/docker-compose.yml).
+Requiere log_connections=on y log_line_prefix='%m %h %u %a ' (ver demo/docker-compose.yml).
 Nunca maneja secretos: solo roles, IPs y marcas de tiempo.
 """
 from __future__ import annotations
@@ -9,7 +9,8 @@ import re
 import subprocess
 from datetime import datetime, timezone
 
-_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?) \S+ (\S*) (\S*) (\w+):\s+(.*)$")
+_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:\.\d+)?) \S+ (\S*) (\S*) (\S*) (\w+):\s+(.*)$")
+OWN_APP = "rotar"   # application_name de las sondas propias de Rotar (validate): no cuentan como uso externo
 
 
 def read_log(cmd: list[str]) -> list[str]:
@@ -23,7 +24,12 @@ def _parse(line: str):
     if not m:
         return None
     ts = datetime.fromisoformat(m.group(1)).replace(tzinfo=timezone.utc)
-    return ts, m.group(2), m.group(3), m.group(5)
+    app, msg = m.group(4), m.group(6)
+    # en "connection authorized" el prefijo %a aún sale [unknown]: Postgres lo informa dentro del mensaje
+    named = re.search(r"application_name=(\S+)", msg)
+    if named:
+        app = named.group(1)
+    return ts, m.group(2), m.group(3), app, msg
 
 
 def used_during_window(lines, role, trusted_ips, start: datetime, end: datetime) -> list[dict]:
@@ -34,8 +40,8 @@ def used_during_window(lines, role, trusted_ips, start: datetime, end: datetime)
         p = _parse(line)
         if not p:
             continue
-        ts, ip, user, msg = p
-        if user != role or not msg.startswith("connection authorized"):
+        ts, ip, user, app, msg = p
+        if app == OWN_APP or user != role or not msg.startswith("connection authorized"):
             continue
         if not ip or ip == "[local]" or ip in trusted or not (start <= ts <= end):
             continue
@@ -50,8 +56,8 @@ def trap_hits(lines, role, after: datetime) -> dict[str, int]:
         p = _parse(line)
         if not p:
             continue
-        ts, ip, user, msg = p
-        if ts < after or not ip:
+        ts, ip, user, app, msg = p
+        if app == OWN_APP or ts < after or not ip:
             continue
         failed = f'password authentication failed for user "{role}"' in msg
         blocked = f'role "{role}" is not permitted to log in' in msg

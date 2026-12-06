@@ -10,7 +10,9 @@ secrets:
       admin_user: postgres
       admin_password_env: PG_ADMIN_PASSWORD
     logs: {cmd: [docker, logs, --since, 10m, demo-db-1]}
-    trusted_clients: [172.18.0.4]   # IP de la app (docker inspect demo-app-1)
+    # IPs de la app (las conexiones desde ahí no cuentan como uso externo). Para la demo:
+    #   docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' demo-app-1
+    trusted_clients: []
     strategy: alternating            # app_blue <-> app_green
     consumers:
       - type: env_file
