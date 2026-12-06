@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .plugins import fingerprint
 
@@ -24,7 +24,7 @@ class Finding:
     fingerprint: str
     commit: str
     file: str
-    secret: str  # solo en memoria: lo usa el identificador para probar si sigue viva
+    secret: str = field(repr=False)  # solo en memoria: nunca aparece al imprimir
 
 
 def scan_diff(diff: str, commit: str) -> list[Finding]:
