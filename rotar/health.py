@@ -19,7 +19,11 @@ class HttpHealth:
         deadline = time.time() + self.timeout_s
         while time.time() < deadline:
             try:
-                r = requests.get(self.url, timeout=2)
+                # La credencial va en headers, NUNCA en la URL: los servidores web
+                # registran la URL completa en sus logs de acceso. La app demo los
+                # ignora; el mockapi los usa para validar la key.
+                r = requests.get(self.url, timeout=2,
+                                 headers={"X-Rotar-Key": c.get("secret", ""), "X-Rotar-User": c.get("id", "")})
                 body = r.json()
                 if r.status_code == 200 and body.get("db") == "ok" and body.get("user") == c["id"]:
                     return True

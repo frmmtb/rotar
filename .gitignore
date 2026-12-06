@@ -26,3 +26,5 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+demo/mockapi/state.json
+demo/mockapi/.env
