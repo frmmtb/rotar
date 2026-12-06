@@ -1,8 +1,28 @@
+# Secretos y estado local (el .env real nunca se sube)
 .env
+*.env
+!.env.example
 *.db
+*.db-wal
+*.db-shm
+*.sqlite
+rotar.db
 results.json
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
-.pytest_cache/
+venv/
+dist/
+build/
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# IDEs / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

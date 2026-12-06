@@ -5,6 +5,7 @@ description = "Rota claves filtradas de punta a punta: crea la nueva, actualiza 
 requires-python = ">=3.11"
 dependencies = [
   "typer>=0.12",
+  "rich>=13",
   "pyyaml>=6",
   "psycopg[binary]>=3.1",
   "requests>=2.31",
@@ -17,11 +18,11 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [project.scripts]
-rotar = "rotar.cli:app"
+rotar = "rotar.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["rotar*"]
+include = ["rotar*", "dashboard*"]

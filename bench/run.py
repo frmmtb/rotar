@@ -36,10 +36,9 @@ import psycopg
 from psycopg import sql
 import requests
 
-from rotar import db
 from rotar.deploy import HotReloadDeployer
 from rotar.health import HttpHealth
-from rotar.orchestrator import rotate
+from rotar.orchestrator import Orchestrator, SecretBundle
 from rotar.rotators.postgres import PostgresRotator
 from rotar.updaters.env_file import EnvFileUpdater
 
@@ -164,11 +163,18 @@ def cambio_en_lugar(updater: EnvFileUpdater) -> int:
 
 
 def rotar(updater: EnvFileUpdater) -> int:
-    con = db.connect(Path("bench/bench.db"))
-    inc = db.create_incident(con, "db_tienda", "bench", {"bench": True}, db.now())
-    ok = rotate(con, inc, PostgresRotator(**PG), [updater], HotReloadDeployer(), HttpHealth(f"{APP}/health"))
-    if not ok:
-        raise RuntimeError("Rotar no cerró el incidente")
+    bundle = SecretBundle(
+        secret_name="db_tienda",
+        config={},
+        rotator=PostgresRotator(**PG),
+        updaters=[("env_file", updater)],
+        deployer=HotReloadDeployer(),
+        health_checker=HttpHealth(f"{APP}/health"),
+    )
+    orch = Orchestrator(bundle_factory=lambda _: bundle, db_path=Path("bench/bench.db"))
+    result = orch.rotate_manual("db_tienda")
+    if not result.ok:
+        raise RuntimeError(f"Rotar no cerró el incidente: {result.status} ({result.error})")
     return 0
 
 

@@ -14,10 +14,9 @@ from pathlib import Path
 import requests
 
 from bench.run import APP, ENV_FILE, PG, admin, reset
-from rotar import db
 from rotar.deploy import HotReloadDeployer
 from rotar.health import HttpHealth
-from rotar.orchestrator import rotate
+from rotar.orchestrator import Orchestrator, SecretBundle
 from rotar.rotators.postgres import PostgresRotator
 from rotar.updaters.env_file import EnvFileUpdater
 
@@ -64,9 +63,16 @@ def main():
         for _ in range(a.repeticiones):
             reset()
             updaters, health = build()
-            con = db.connect(Path("bench/bench.db"))
-            inc = db.create_incident(con, "db_tienda", "bench", {"bench": True}, db.now())
-            rotate(con, inc, PostgresRotator(**PG), updaters, HotReloadDeployer(), health)
+            bundle = SecretBundle(
+                secret_name="db_tienda",
+                config={},
+                rotator=PostgresRotator(**PG),
+                updaters=[(f"consumer_{i}", u) for i, u in enumerate(updaters)],
+                deployer=HotReloadDeployer(),
+                health_checker=health,
+            )
+            orch = Orchestrator(bundle_factory=lambda _: bundle, db_path=Path("bench/bench.db"))
+            orch.rotate_manual("db_tienda")
             ok += consistent()
         out[name] = f"{ok}/{a.repeticiones} consistentes"
     print(json.dumps(out, indent=2, ensure_ascii=False))

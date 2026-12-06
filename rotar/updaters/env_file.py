@@ -55,3 +55,8 @@ class EnvFileUpdater:
     def verify(self, c: Credential) -> bool:
         vals = self._read()
         return vals.get(self.user_key) == c["id"] and vals.get(self.password_key) == c["secret"]
+
+
+def build_updater(consumer_cfg: dict) -> EnvFileUpdater:
+    """Fábrica que usa el orquestador (convención en CONTRACT.md)."""
+    return EnvFileUpdater(consumer_cfg["path"], consumer_cfg["keys"])

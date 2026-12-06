@@ -38,8 +38,9 @@ class GitHubActionsUpdater:
         r.raise_for_status()
 
     def snapshot(self) -> dict:
-        # GitHub no deja leer el valor de un secreto: para el rollback, el orquestador
-        # le pasa a restore() la credencial vieja (TODO Joaquín/Nicolás: definir cómo).
+        # GitHub no deja leer el valor de un secreto. Si el orquestador tiene la
+        # credencial vieja en memoria puede incluirla en el snapshot ("secret");
+        # si no, el motor de rollback la reescribe con write().
         return {"updated_at": self._updated_at()}
 
     def write(self, c: Credential) -> None:
@@ -54,3 +55,12 @@ class GitHubActionsUpdater:
     def verify(self, c: Credential) -> bool:
         after = self._updated_at()
         return after is not None and after != getattr(self, "_before", None)
+
+
+def build_updater(consumer_cfg: dict) -> GitHubActionsUpdater:
+    """Fábrica que usa el orquestador (convención en CONTRACT.md)."""
+    return GitHubActionsUpdater(
+        consumer_cfg["repo"],
+        consumer_cfg["secret"],
+        consumer_cfg.get("token_env", "GITHUB_TOKEN"),
+    )

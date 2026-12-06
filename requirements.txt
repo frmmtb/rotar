@@ -1,0 +1,8 @@
+typer
+pyyaml
+psycopg[binary]
+requests
+pynacl
+fastapi
+uvicorn
+rich

@@ -71,3 +71,8 @@ class PostgresRotator:
 
     def discard(self, c: Credential) -> None:
         self._disable(c["id"])
+
+
+def build_rotator(secret_cfg: dict) -> PostgresRotator:
+    """Fábrica que usa el orquestador (convención en CONTRACT.md)."""
+    return PostgresRotator(**secret_cfg["connection"])
