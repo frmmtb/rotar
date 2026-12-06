@@ -1,0 +1,568 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rotar · Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --bg2: #111a23;
+      --panel: #131d28;
+      --panel2: #182433;
+      --line: #2a3a4d;
+      --text: #e8eef5;
+      --muted: #9bb0c6;
+      --accent: #4fd1a5;
+      --warn: #ffcc66;
+      --danger: #ff6b6b;
+      --ok: #57d38c;
+      --blue: #6cb6ff;
+      --shadow: rgba(0,0,0,.25);
+      --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+      --sans: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(1200px 600px at 10% -10%, #16324a 0%, transparent 60%),
+                  linear-gradient(180deg, #0a1016 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      background: rgba(10,16,22,.7);
+      backdrop-filter: blur(4px);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    .brand h1 { margin: 0; font-size: 28px; letter-spacing: .3px; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .meta { text-align: right; color: var(--muted); font-size: 13px; }
+    .meta strong { color: var(--text); }
+    main {
+      padding: 22px 28px 32px;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      max-width: 1700px;
+      margin: 0 auto;
+    }
+    .panel {
+      background: linear-gradient(180deg, var(--panel) 0%, var(--panel2) 100%);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 8px 24px var(--shadow);
+      min-width: 0;
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hero {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    .counter {
+      padding: 22px 24px;
+      background: linear-gradient(135deg, #13283a 0%, #12202d 45%, #1a1f2a 100%);
+      border: 1px solid #35506a;
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .counter::after {
+      content: "";
+      position: absolute;
+      inset: -40% auto auto 60%;
+      width: 260px; height: 260px;
+      background: radial-gradient(circle, rgba(79,209,165,.18), transparent 65%);
+      pointer-events: none;
+    }
+    .counter .label { color: #b9d7ef; font-size: 14px; text-transform: uppercase; letter-spacing: 1.4px; }
+    .counter .value {
+      font-size: clamp(44px, 6vw, 84px);
+      font-weight: 800;
+      line-height: 1;
+      margin: 12px 0 10px;
+      font-variant-numeric: tabular-nums;
+      color: #f4fbff;
+      text-shadow: 0 0 24px rgba(79,209,165,.12);
+    }
+    .counter .sub { color: var(--muted); font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .pill.ok { color: #bff3d5; background: rgba(87,211,140,.12); border-color: rgba(87,211,140,.35); }
+    .pill.warn { color: #ffe6a6; background: rgba(255,204,102,.12); border-color: rgba(255,204,102,.35); }
+    .pill.bad { color: #ffc1c1; background: rgba(255,107,107,.12); border-color: rgba(255,107,107,.35); }
+    .pill.info { color: #c9e3ff; background: rgba(108,182,255,.12); border-color: rgba(108,182,255,.35); }
+    .pill.neutral { color: #d7e3ef; background: rgba(155,176,198,.10); border-color: rgba(155,176,198,.28); }
+    .kv { display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; font-size: 14px; }
+    .kv .k { color: var(--muted); }
+    .kv .v { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+    .mono { font-family: var(--mono); }
+    .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .stat {
+      background: rgba(0,0,0,.18); border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+    }
+    .stat .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; }
+    .stat .v { margin-top: 8px; font-size: 22px; font-weight: 700; }
+    .stat .s { margin-top: 6px; color: var(--muted); font-size: 13px; }
+    .timeline { display: flex; flex-direction: column; gap: 0; margin-top: 6px; }
+    .step {
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
+      gap: 0 14px;
+      align-items: start;
+      padding: 10px 0;
+      position: relative;
+    }
+    .step:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 13px; top: 30px; bottom: -10px;
+      width: 2px; background: #30465d;
+    }
+    .dot {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: grid; place-items: center; font-size: 13px; font-weight: 800;
+      border: 2px solid #48627d; background: #152231; color: #b9cee2; z-index: 1;
+    }
+    .dot.ok { background: rgba(87,211,140,.16); border-color: var(--ok); color: #bff3d5; }
+    .dot.active { background: rgba(255,204,102,.16); border-color: var(--warn); color: #ffe6a6; box-shadow: 0 0 0 4px rgba(255,204,102,.08); }
+    .dot.bad { background: rgba(255,107,107,.16); border-color: var(--danger); color: #ffc1c1; }
+    .dot.pending { background: #121a24; border-color: #3a4e64; color: #7f96ad; }
+    .step .name { font-weight: 700; font-size: 15px; }
+    .step .desc { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .step .time { color: var(--muted); font-size: 12px; font-family: var(--mono); text-align: right; white-space: nowrap; }
+    .step .lat { margin-top: 4px; color: #b7d6f0; font-size: 12px; }
+    .split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 18px; }
+    .inc-list { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto; padding-right: 4px; }
+    .inc {
+      border: 1px solid var(--line); background: rgba(0,0,0,.16); color: var(--text);
+      padding: 12px; border-radius: 10px; cursor: pointer; text-align: left;
+      display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center;
+    }
+    .inc:hover { border-color: #4d6a88; background: rgba(108,182,255,.06); }
+    .inc.selected { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); background: rgba(108,182,255,.09); }
+    .inc .id { font-family: var(--mono); color: #cfe6ff; font-weight: 700; }
+    .inc .name { font-weight: 600; }
+    .inc .sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab {
+      background: #132131; color: #d7e7f7; border: 1px solid #35506a; padding: 9px 12px;
+      border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 13px;
+    }
+    .tab:hover { background: #18314a; }
+    .tab.active { background: #1f4b73; border-color: #6cb6ff; color: #fff; }
+    .report {
+      background: #0a121a; border: 1px solid #2d4258; border-radius: 10px; padding: 14px;
+      min-height: 320px; max-height: 420px; overflow: auto;
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; color: #dbe9f7;
+    }
+    .empty {
+      color: var(--muted); padding: 22px 10px; text-align: center; border: 1px dashed #3a4f66;
+      border-radius: 10px; background: rgba(0,0,0,.12);
+    }
+    .footer-note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+    .good { color: var(--ok); }
+    .bad { color: var(--danger); }
+    @media (max-width: 1200px) {
+      .hero { grid-template-columns: 1fr; }
+      main { grid-template-columns: 1fr; }
+      .split { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Rotar</h1>
+      <p>Dashboard de respuesta a incidentes de credenciales · solo huellas, nunca secretos</p>
+    </div>
+    <div class="meta">
+      <div>Actualización: <strong id="lastUpdate">-</strong></div>
+      <div id="connStatus">Conectando...</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="counter panel">
+        <div class="label">Ventana de exposición</div>
+        <div class="value" id="exposureValue">--</div>
+        <div class="sub">
+          <span id="exposureState" class="pill neutral">Sin datos</span>
+          <span id="exposureRange">Filtrada: - · Revocada: -</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Incidente activo <span id="activeBadge" class="pill neutral">-</span></h2>
+        <div class="kv">
+          <div class="k">ID</div><div class="v mono" id="incId">-</div>
+          <div class="k">Credencial</div><div class="v" id="incSecret">-</div>
+          <div class="k">Huella</div><div class="v mono" id="incFp">-</div>
+          <div class="k">Origen</div><div class="v mono" id="incSource">-</div>
+          <div class="k">Detectada</div><div class="v mono" id="incDetected">-</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Estado operativo</h2>
+        <div class="status-grid">
+          <div class="stat">
+            <div class="k">Consumidores</div>
+            <div class="v" id="consumersValue">-</div>
+            <div class="s" id="consumersDetail">Esperando datos</div>
+          </div>
+          <div class="stat">
+            <div class="k">Estado del incidente</div>
+            <div class="v" id="statusValue">-</div>
+            <div class="s" id="statusDetail">-</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Línea de tiempo <span id="stepCount" class="pill neutral">0 pasos</span></h2>
+      <div id="timeline" class="timeline">
+        <div class="empty">Todavía no hay incidentes en <span class="mono">rotar.db</span>. Cuando llegue uno, la línea de tiempo aparecerá aquí.</div>
+      </div>
+      <div class="footer-note">Cada paso muestra latencia respecto al paso anterior. La rotación no revoca la clave vieja antes de verificar la nueva.</div>
+    </section>
+
+    <section class="panel">
+      <h2>Incidentes <span id="incCount" class="pill neutral">0</span></h2>
+      <div class="split">
+        <div>
+          <div id="incidentList" class="inc-list">
+            <div class="empty">Sin incidentes registrados.</div>
+          </div>
+        </div>
+        <div>
+          <div class="tabs" id="reportTabs">
+            <button class="tab active" data-marco="chile">Chile Ley 21.663</button>
+            <button class="tab" data-marco="nis2">UE NIS2</button>
+            <button class="tab" data-marco="sec">EE. UU. SEC</button>
+          </div>
+          <div id="reportBox" class="report">Selecciona un incidente para ver el borrador de reporte.</div>
+          <div class="footer-note">Borrador para revisión humana. No se envía automáticamente.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STATES = ["DETECTED","IDENTIFIED","NEW_CREATED","CONSUMERS_UPDATED","DEPLOYED","VERIFIED","OLD_REVOKED","CLOSED","ROLLING_BACK","ROLLED_BACK","FAILED"];
+    const TERMINAL = new Set(["CLOSED","ROLLED_BACK","FAILED"]);
+    const LABELS = {
+      DETECTED: "Detectada",
+      IDENTIFIED: "Identificada",
+      NEW_CREATED: "Credencial nueva creada",
+      CONSUMERS_UPDATED: "Consumidores actualizados",
+      DEPLOYED: "Despliegue aplicado",
+      VERIFIED: "Verificada",
+      OLD_REVOKED: "Clave vieja revocada",
+      CLOSED: "Cerrado",
+      ROLLING_BACK: "Rollback en curso",
+      ROLLED_BACK: "Rollback completado",
+      FAILED: "Falló"
+    };
+
+    let selectedIncidentId = null;
+    let selectedMarco = "chile";
+    let lastIncidentSignature = "";
+    let lastReportKey = "";
+    let liveData = null;
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function fmtTs(ts) {
+      if (!ts) return "-";
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return ts;
+      return d.toLocaleString("es-CL", { hour12: false });
+    }
+    function fmtMs(ms) {
+      if (ms == null || ms < 0) return "-";
+      const s = Math.floor(ms / 1000);
+      const m = Math.floor(s / 60);
+      const h = Math.floor(m / 60);
+      const remS = s % 60;
+      const remMs = ms % 1000;
+      if (h > 0) return `${h}h ${String(m % 60).padStart(2,"0")}m ${String(remS).padStart(2,"0")}s`;
+      if (m > 0) return `${m}m ${String(remS).padStart(2,"0")}.${String(Math.floor(remMs/100)).padStart(1,"0")}s`;
+      return `${remS}.${String(Math.floor(remMs/10)).padStart(2,"0")}s`;
+    }
+    function statusPill(status) {
+      if (status === "CLOSED") return '<span class="pill ok">CERRADO</span>';
+      if (status === "FAILED" || status === "ROLLED_BACK") return `<span class="pill bad">${esc(status)}</span>`;
+      if (status === "ROLLING_BACK") return '<span class="pill warn">ROLLBACK</span>';
+      if (!status || status === "-") return '<span class="pill neutral">SIN DATOS</span>';
+      return `<span class="pill info">${esc(status)}</span>`;
+    }
+
+    function computeExposureMs(incident) {
+      if (!incident || !incident.exposure) return null;
+      const exp = incident.exposure;
+      if (exp.running && exp.leaked_at) {
+        const leaked = new Date(exp.leaked_at).getTime();
+        if (Number.isNaN(leaked)) return exp.exposure_ms;
+        return Math.max(Date.now() - leaked, 0);
+      }
+      if (exp.exposure_ms != null) return exp.exposure_ms;
+      if (exp.exposure_seconds != null) return Math.round(exp.exposure_seconds * 1000);
+      return null;
+    }
+
+    function renderExposure(incident) {
+      const ms = computeExposureMs(incident);
+      $("exposureValue").textContent = ms == null ? "--" : fmtMs(ms);
+      const exp = incident && incident.exposure;
+      if (!incident) {
+        $("exposureState").className = "pill neutral";
+        $("exposureState").textContent = "Sin incidentes";
+        $("exposureRange").textContent = "Filtrada: - · Revocada: -";
+        return;
+      }
+      if (exp && exp.running) {
+        $("exposureState").className = "pill warn";
+        $("exposureState").textContent = "EN VIVO · contando";
+      } else {
+        $("exposureState").className = "pill ok";
+        $("exposureState").textContent = "CERRADA · tiempo final";
+      }
+      $("exposureRange").textContent = `Filtrada: ${fmtTs(incident.leaked_at)} · Revocada: ${fmtTs(incident.revoked_at)}`;
+    }
+
+    function renderActive(data) {
+      const inc = data.active;
+      $("activeBadge").outerHTML = `<span id="activeBadge" class="pill ${inc ? (TERMINAL.has(inc.status) ? "ok" : "warn") : "neutral"}">${inc ? (TERMINAL.has(inc.status) ? "último" : "activo") : "-"}</span>`;
+      if (!inc) {
+        $("incId").textContent = "-";
+        $("incSecret").textContent = "-";
+        $("incFp").textContent = "-";
+        $("incSource").textContent = "-";
+        $("incDetected").textContent = "-";
+        $("consumersValue").textContent = "-";
+        $("consumersDetail").textContent = "Sin datos";
+        $("statusValue").textContent = "-";
+        $("statusDetail").textContent = "No hay incidentes en rotar.db";
+        return;
+      }
+      $("incId").textContent = `#${inc.id}`;
+      $("incSecret").textContent = inc.secret_name || "-";
+      $("incFp").textContent = inc.fingerprint || "-";
+      const src = inc.source || {};
+      const srcParts = [];
+      if (src.commit) srcParts.push(`commit ${String(src.commit).slice(0, 12)}`);
+      if (src.file) srcParts.push(src.file);
+      if (src.manual) srcParts.push("manual");
+      $("incSource").textContent = srcParts.join(" · ") || "-";
+      $("incDetected").textContent = fmtTs(inc.detected_at);
+
+      const c = data.consumers || {};
+      $("consumersValue").innerHTML = c.updated ? '<span class="good">Actualizados</span>' : '<span class="bad">Pendientes</span>';
+      const count = (c.count != null) ? ` (${c.count})` : "";
+      let detail = c.updated ? `Credencial nueva propagada${count}` : "Aún no se confirma actualización";
+      if (c.state === "rollback") detail = `Se intentó propagación${count}; incidente en rollback`;
+      $("consumersDetail").textContent = detail;
+
+      $("statusValue").textContent = inc.status || "-";
+      $("statusDetail").textContent = LABELS[inc.status] || inc.status || "-";
+    }
+
+    function stepState(stepName, incidentStatus, steps) {
+      const step = steps.find(s => s.step === stepName);
+      if (step) return step.ok ? "ok" : "bad";
+      const order = ["DETECTED","IDENTIFIED","NEW_CREATED","CONSUMERS_UPDATED","DEPLOYED","VERIFIED","OLD_REVOKED","CLOSED"];
+      const currentIdx = order.indexOf(incidentStatus);
+      const stepIdx = order.indexOf(stepName);
+      if (incidentStatus === "ROLLING_BACK" || incidentStatus === "ROLLED_BACK" || incidentStatus === "FAILED") {
+        return stepIdx !== -1 && currentIdx !== -1 && stepIdx <= currentIdx ? "pending" : "pending";
+      }
+      if (currentIdx !== -1 && stepIdx === currentIdx + 1) return "active";
+      return "pending";
+    }
+
+    function renderTimeline(data) {
+      const box = $("timeline");
+      const inc = data.active;
+      const steps = data.steps || [];
+      $("stepCount").textContent = `${steps.length} paso${steps.length === 1 ? "" : "s"}`;
+      if (!inc) {
+        box.innerHTML = '<div class="empty">Todavía no hay incidentes en <span class="mono">rotar.db</span>. Cuando llegue uno, la línea de tiempo aparecerá aquí.</div>';
+        return;
+      }
+      const byName = new Map(steps.map(s => [s.step, s]));
+      // Build timeline: known lifecycle states + any extra/error/rollback steps in order.
+      const base = ["DETECTED","IDENTIFIED","NEW_CREATED","CONSUMERS_UPDATED","DEPLOYED","VERIFIED","OLD_REVOKED","CLOSED"];
+      const extras = steps.filter(s => !base.includes(s.step)).map(s => s.step);
+      const names = [];
+      for (const n of base) {
+        if (n === "CLOSED" && inc.status !== "CLOSED" && !byName.has("CLOSED")) continue;
+        if (n !== "DETECTED" && !byName.has(n) && base.indexOf(n) > base.indexOf(inc.status) && !["ROLLING_BACK","ROLLED_BACK","FAILED"].includes(inc.status)) continue;
+        names.push(n);
+      }
+      for (const n of extras) if (!names.includes(n)) names.push(n);
+      // ensure terminal states show up
+      for (const n of ["ROLLING_BACK","ROLLED_BACK","FAILED"]) {
+        if ((inc.status === n || byName.has(n)) && !names.includes(n)) names.push(n);
+      }
+
+      box.innerHTML = names.map(name => {
+        const s = byName.get(name);
+        const st = s ? (s.ok ? "ok" : "bad") : stepState(name, inc.status, steps);
+        const icon = st === "ok" ? "✓" : st === "bad" ? "!" : st === "active" ? "•" : "·";
+        const label = LABELS[name] || name;
+        const ts = s ? fmtTs(s.ts) : (name === "DETECTED" ? fmtTs(inc.detected_at) : "pendiente");
+        const lat = s && s.latency_ms != null ? `+${fmtMs(s.latency_ms)} desde paso anterior` : (s ? "primer paso registrado" : "");
+        const desc = s && s.detail && Object.keys(s.detail).length ? esc(JSON.stringify(s.detail)) : (s ? "" : "Pendiente");
+        return `
+          <div class="step">
+            <div class="dot ${st}">${icon}</div>
+            <div>
+              <div class="name">${esc(label)}</div>
+              <div class="desc">${desc || '&nbsp;'}</div>
+            </div>
+            <div class="time">
+              <div>${esc(ts)}</div>
+              <div class="lat">${esc(lat)}</div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function renderIncidents(list) {
+      $("incCount").textContent = String(list.length);
+      const box = $("incidentList");
+      if (!list.length) {
+        box.innerHTML = '<div class="empty">Sin incidentes registrados.</div>';
+        return;
+      }
+      if (!selectedIncidentId || !list.some(i => i.id === selectedIncidentId)) {
+        selectedIncidentId = list[0].id;
+      }
+      box.innerHTML = list.map(inc => {
+        const sel = inc.id === selectedIncidentId ? "selected" : "";
+        const ms = computeExposureMs(inc);
+        return `
+          <button class="inc ${sel}" data-id="${inc.id}">
+            <div class="id">#${inc.id}</div>
+            <div>
+              <div class="name">${esc(inc.secret_name || "-")}</div>
+              <div class="sub mono">${esc(inc.fingerprint || "-")} · ${esc(fmtTs(inc.detected_at))}</div>
+            </div>
+            <div style="text-align:right">
+              ${statusPill(inc.status)}
+              <div class="sub" style="margin-top:6px">exp. ${esc(fmtMs(ms))}</div>
+            </div>
+          </button>`;
+      }).join("");
+      box.querySelectorAll(".inc").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedIncidentId = Number(btn.dataset.id);
+          box.querySelectorAll(".inc").forEach(b => b.classList.toggle("selected", Number(b.dataset.id) === selectedIncidentId));
+          loadReport(true);
+          // keep selected visible context; timeline follows active/latest from /live
+        });
+      });
+    }
+
+    async function loadReport(force) {
+      const box = $("reportBox");
+      if (!selectedIncidentId) {
+        box.textContent = "Selecciona un incidente para ver el borrador de reporte.";
+        return;
+      }
+      const key = `${selectedIncidentId}:${selectedMarco}`;
+      if (!force && key === lastReportKey) return;
+      lastReportKey = key;
+      box.textContent = "Cargando borrador...";
+      try {
+        const r = await fetch(`/incidents/${selectedIncidentId}/report?marco=${encodeURIComponent(selectedMarco)}`);
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Error al cargar reporte");
+        box.textContent = data.markdown || "(sin contenido)";
+      } catch (e) {
+        box.textContent = `No se pudo cargar el borrador: ${e.message}`;
+        lastReportKey = "";
+      }
+    }
+
+    async function refresh() {
+      try {
+        const [liveRes, incRes] = await Promise.all([fetch("/live"), fetch("/incidents")]);
+        const live = await liveRes.json();
+        const incidents = await incRes.json();
+        if (!liveRes.ok) throw new Error(live.detail || "Error /live");
+        if (!incRes.ok) throw new Error(incidents.detail || "Error /incidents");
+        liveData = live;
+        renderExposure(live.active);
+        renderActive(live);
+        renderTimeline(live);
+
+        const sig = JSON.stringify(incidents.map(i => [i.id, i.status, i.revoked_at, i.exposure_s, i.detected_at]));
+        if (sig !== lastIncidentSignature) {
+          lastIncidentSignature = sig;
+          renderIncidents(incidents);
+          loadReport(false);
+        } else {
+          // keep selected highlight stable but update counters if needed
+          $("incCount").textContent = String(incidents.length);
+        }
+
+        $("lastUpdate").textContent = new Date().toLocaleTimeString("es-CL", { hour12: false });
+        $("connStatus").innerHTML = '<span class="good">● En vivo</span>';
+      } catch (e) {
+        $("connStatus").innerHTML = `<span class="bad">● Sin conexión: ${esc(e.message)}</span>`;
+      }
+    }
+
+    function setupTabs() {
+      document.querySelectorAll(".tab").forEach(tab => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === tab));
+          selectedMarco = tab.dataset.marco;
+          loadReport(true);
+        });
+      });
+    }
+
+    function tick() {
+      if (liveData && liveData.active) renderExposure(liveData.active);
+    }
+
+    setupTabs();
+    refresh();
+    setInterval(refresh, 1000);
+    setInterval(tick, 200);
+  </script>
+</body>
+</html>
