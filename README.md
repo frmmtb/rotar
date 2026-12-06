@@ -10,13 +10,15 @@ la vieja, con rollback si algo falla. Hecho en Hack Infra Futuro 2026, track Inf
   en **5 minutos** (Microsoft, nov. 2026).
 - Nadie rota porque rotar a mano bota producción. Rotar lo hace sin caída y vuelve atrás si algo falla.
 
-## Resultados medidos (40 req/s de tráfico real)
+## Resultados medidos (40 req/s de tráfico real, 5-dic-2026)
 
 | | Errores | Caída | Exposición | Pasos humanos | Rollback |
 | --- | --- | --- | --- | --- | --- |
-| Revocar primero | 59 (22,5%) | 28,1 s | 0,2 s | 3 | — |
-| Cambio en el lugar | 8 (3,9%) | 2,1 s | 0,2 s | 1 | No |
-| **Rotar** | **0** | **0 s** | **0,42 s** | **0** | **10/10** |
+| Revocar primero | 60 (23%) | 28,2 s | 0,22 s | 3 | — |
+| Cambio en el lugar | 7 (3,3%) | 2,0 s | 0,23 s | 1 | No |
+| **Rotar** | **0** | **0 s** | **0,44 s** | **0** | **10/10** |
+
+De punta a punta con `rotar watch` (commit con la clave → clave muerta): **~1,2 s**.
 
 Detalle y método: [bench/RESULTADOS.md](bench/RESULTADOS.md).
 
@@ -34,19 +36,32 @@ Detalle, tiempos por paso, estado de cada pieza y decisiones de diseño:
 
 ```bash
 pip install -e ".[dev]"
-cp demo/app/.env.example demo/app/.env
-docker compose -f demo/docker-compose.yml up -d --build      # Postgres + app tienda
+./demo.sh                                   # Postgres + app tienda + mockapi (o: make demo)
 export PG_ADMIN_PASSWORD=admin_demo
-python demo/attacker.py &                                      # el atacante con la clave filtrada
-rotar rotate db_tienda                                         # rota: el atacante pasa a ✘
+
+# Rotación manual
+python demo/attacker.py &                   # el atacante con la clave filtrada
+rotar rotate db_tienda                      # rota: el atacante pasa a ✘, la app sigue arriba
+rotar rotate mockapi_demo                   # segunda credencial
+
+# Detección automática: un commit con la clave dispara la rotación
+mkdir /tmp/victima && cd /tmp/victima && git init -q && echo t > README.md && git add . && git commit -qm init && cd -
+rotar watch /tmp/victima & sleep 2           # vigila cada 5 s (la 1.ª pasada guarda el punto de partida)
+echo "DB_PASSWORD=clave_filtrada_demo_123" > /tmp/victima/.env
+git -C /tmp/victima add . && git -C /tmp/victima commit -qm oops    # → incidente CLOSED en ~1 s
+
+# Evidencia, reporte y dashboard
 rotar incidents
-rotar report 1 --marco chile                                   # borrador para la Ley 21.663
+rotar evidence 1                            # ¿alguien externo usó la clave? ¿quién la sigue intentando?
+rotar report 1 --marco chile                # borrador para la Ley 21.663 (también nis2 | sec)
+rotar dashboard                             # http://localhost:8800
 ```
 
+Para `rotar evidence`, pon en `rotar.yaml` → `trusted_clients` la IP de la app que imprime `./demo.sh`.
 Sin Docker: Postgres 16 local + `cd demo/app && ENV_PATH=$PWD/.env DB_HOST=localhost uvicorn main:app`.
 
 ## Equipo
 
-Diego (detección, ataque, benchmarks) · Nicolás (orquestador, rollback, CLI) ·
-Martín (entorno demo, Postgres, despliegue) · Joaquín (consumidores, dashboard, reporte, pitch).
+Diego (detección, forense, ataque, benchmarks) · Nicolás (orquestador, rollback, reanudación, CLI) ·
+Martín (entorno demo, Postgres, mockapi, despliegue) · Joaquín (consumidores, dashboard, reporte, pitch).
 Tareas: [docs/TAREAS.md](docs/TAREAS.md).

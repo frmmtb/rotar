@@ -88,8 +88,6 @@ def scan_commit(repo: str, commit: str) -> list[Finding]:
             found.append(f)
     return found
 
-# TODO(Diego): rotar watch -> cada 5 s: git pull, new_commits(), scan_commit(),
-#              identify(), db.create_incident() y llamar al orquestador.
 
 
 from datetime import datetime, timezone

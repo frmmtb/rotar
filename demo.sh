@@ -18,6 +18,10 @@ for i in $(seq 1 20); do
   if curl -sf http://localhost:8000/health >/dev/null 2>&1; then
     echo "OK app: $(curl -s http://localhost:8000/health)"
     echo "OK mockapi: $(curl -s http://localhost:9000/)"
+    APP_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' demo-app-1 2>/dev/null || true)
+    if [ -n "$APP_IP" ]; then
+      echo "IP de la app: $APP_IP  ->  ponla en rotar.yaml: trusted_clients: [$APP_IP]  (para 'rotar evidence')"
+    fi
     exit 0
   fi
   sleep 2
