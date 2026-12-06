@@ -25,6 +25,7 @@ class Finding:
     commit: str
     file: str
     secret: str = field(repr=False)  # solo en memoria: nunca aparece al imprimir
+    user: str | None = None
 
 
 def scan_diff(diff: str, commit: str) -> list[Finding]:
@@ -38,7 +39,7 @@ def scan_diff(diff: str, commit: str) -> list[Finding]:
         for name, rx in RULES.items():
             for m in rx.finditer(line):
                 s = m.group("secret")
-                findings.append(Finding(name, fingerprint(s), commit, current_file, s))
+                findings.append(Finding(name, fingerprint(s), commit, current_file, s, user=m.groupdict().get("user")))
     return findings
 
 
@@ -56,3 +57,36 @@ def scan_commit(repo: str, commit: str) -> list[Finding]:
 # TODO(Diego): rotar watch -> cada 5 s: git pull, new_commits(), scan_commit(),
 #              identify(), db.create_incident() y llamar al orquestador.
 # TODO(Diego): integrar gitleaks (`gitleaks detect --log-opts=<rango> --report-format json`)
+
+
+from datetime import datetime, timezone
+from pathlib import Path
+from . import db
+
+def _git(repo: str, *args: str) -> str:
+    return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, check=True).stdout.strip()
+
+def scan_once(repo: str, config_path: str | None = None, db_path: str | None = None) -> list[dict]:
+    """Una pasada: commits nuevos -> hallazgos -> incidentes. La llama `rotar watch` (cli.py, de Nicolás)."""
+    state = Path(repo) / ".git" / "rotar_last"      # dentro de .git: nunca se commitea
+    head = _git(repo, "rev-parse", "HEAD")
+    if not state.exists():                          # primera vez: no re-escanear la historia
+        state.write_text(head)
+        return []
+    if _git(repo, "remote"):
+        subprocess.run(["git", "-C", repo, "pull", "--ff-only", "-q"])
+        head = _git(repo, "rev-parse", "HEAD")
+    out = []
+    for c in reversed(new_commits(repo, state.read_text().strip())):
+        for f in scan_commit(repo, c):
+            from .identify import identify           # aquí adentro: evita import circular
+            name = identify(f, Path(config_path or "rotar.yaml"))
+            if not name:
+                continue
+            ts = _git(repo, "show", "-s", "--format=%ct", c)
+            leaked_at = datetime.fromtimestamp(int(ts), timezone.utc).isoformat()   # exposición real: desde el commit
+            inc = db.create_incident(name, f.fingerprint, {"commit": c, "file": f.file, "rule": f.rule},
+                                     leaked_at, db_path=db_path, known_secrets=[f.secret])
+            out.append({"incident_id": inc, "secret": f.secret})
+    state.write_text(head)
+    return out
