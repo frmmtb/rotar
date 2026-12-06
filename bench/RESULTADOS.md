@@ -31,7 +31,7 @@ Test de regresión: `tests/test_rollback_secreto_vacio.py`.
 - Se emula la **estrategia** de cada enfoque, no el producto de una empresa.
 - "Revocar primero" tiene exposición de 0,2 s solo porque alguien aprieta el botón al instante;
   el precio es botar la app hasta que una persona arregla todo.
-- Rotar tarda 0,42 s más que eso porque **verifica antes de revocar**: esa es la diferencia
+- Rotar tarda 0,2 s más que eso porque **verifica antes de revocar**: esa es la diferencia
   entre arreglar la filtración y causar un incidente nuevo.
 
 ## Reproducir

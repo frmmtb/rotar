@@ -56,6 +56,17 @@ class HealthChecker(Protocol):
     def check(self, c: Credential | None = None) -> bool: ...
 
 
+def read_current(updater: Any) -> Credential | None:
+    """Pide al consumidor la credencial que tiene guardada, si sabe leerla."""
+    reader = getattr(updater, "current_credential", None)
+    if reader is None:
+        return None
+    try:
+        return reader()
+    except Exception:
+        return None
+
+
 def fingerprint(secret: str) -> str:
     """Devuelve el SHA-256 completo del secreto (para incidents.fingerprint)."""
     return hashlib.sha256(secret.encode("utf-8")).hexdigest()

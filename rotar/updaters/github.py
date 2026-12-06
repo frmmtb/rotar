@@ -17,6 +17,8 @@ API = "https://api.github.com"
 
 
 class GitHubActionsUpdater:
+    readable = False   # GitHub nunca devuelve el valor de un secreto
+
     def __init__(self, repo: str, secret: str, token_env: str = "GITHUB_TOKEN"):
         self.repo, self.secret = repo, secret
         self.h = {

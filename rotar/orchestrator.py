@@ -21,6 +21,7 @@ from rotar.plugins import (
     Rotator,
     Updater,
     fingerprint,
+    read_current,
     redact_value,
     short_fingerprint,
 )
@@ -103,6 +104,7 @@ class _RestoreByWrite:
     def __init__(self, updater: Updater, old_cred: Credential) -> None:
         self._updater = updater
         self._old_cred = old_cred
+        self.readable = getattr(updater, "readable", True)
 
     def snapshot(self) -> dict[str, Any]:
         return {}
@@ -111,7 +113,8 @@ class _RestoreByWrite:
         self._updater.write(c)
 
     def restore(self, snap: dict[str, Any]) -> None:
-        self._updater.write(self._old_cred)
+        if self._old_cred.get("secret"):
+            self._updater.write(self._old_cred)
 
     def verify(self, c: Credential) -> bool:
         return self._updater.verify(c)
@@ -196,6 +199,8 @@ def _build_rotator(secret_cfg: dict[str, Any]) -> Rotator:
 def _build_updaters(secret_cfg: dict[str, Any]) -> list[tuple[str, Updater]]:
     built: list[tuple[str, Updater]] = []
     for idx, consumer_cfg in enumerate(secret_cfg.get("consumers", [])):
+        if consumer_cfg.get("enabled", True) is False:
+            continue
         ctype = consumer_cfg.get("type")
         if not ctype:
             raise ValueError("Cada consumidor en rotar.yaml debe incluir 'type'")
@@ -469,16 +474,19 @@ class Orchestrator:
 
         # Si cayó durante ROLLING_BACK, cerramos verificación de rollback y avisamos.
         if status == db.STATUS_ROLLING_BACK:
-            old_cred = active_bundle.rotator.current()
+            old_cred = self._old_credential(active_bundle)
             new_id = self._find_step_detail_value(
                 incident.get("steps", []), db.STATUS_NEW_CREATED, "new_id"
             )
+            # Sin la clave vieja no se puede restaurar nada: descartar la nueva dejaría
+            # a la app sin ninguna clave que funcione, así que solo se avisa a una persona.
+            can_restore = bool(old_cred.get("secret"))
             rb_result = perform_rollback(
                 incident_id=incident_id,
                 secret_name=secret_name,
                 rotator=active_bundle.rotator,
                 old_cred=old_cred,
-                new_cred={"id": new_id, "secret": "", "meta": {}} if new_id else None,
+                new_cred={"id": new_id, "secret": "", "meta": {}} if new_id and can_restore else None,
                 applied_updates=self._restorers_for(active_bundle, old_cred),
                 deployer=active_bundle.deployer,
                 health_checker=active_bundle.health_checker,
@@ -499,6 +507,20 @@ class Orchestrator:
         # se perdió con el proceso y los consumidores pueden tenerla escrita. Se vuelve
         # primero a la clave vieja (que nunca se revocó) para que los snapshots de la
         # nueva corrida partan del estado original.
+        if not self._old_credential(active_bundle).get("secret"):
+            db.record_step(
+                incident_id,
+                "RESUME_RESET",
+                ok=True,
+                detail={"mode": "forward_recovery", "reason": "old_secret_unknown"},
+                db_path=self.db_path,
+            )
+            return self._execute_from_new_created(
+                incident=incident,
+                bundle=active_bundle,
+                known_secrets=[],
+                forward_only=True,
+            )
         reset_error = self._reset_to_old(incident, active_bundle)
         if reset_error is not None:
             return reset_error
@@ -509,7 +531,25 @@ class Orchestrator:
         )
 
     @staticmethod
+    def _old_credential(bundle: SecretBundle) -> Credential:
+        """Clave vieja con su secreto, si algún consumidor todavía la tiene guardada.
+
+        Postgres no devuelve contraseñas: sin esto, retomar o hacer rollback escribiría
+        una clave vacía en los consumidores.
+        """
+        old = bundle.rotator.current()
+        if old.get("secret"):
+            return old
+        for _, updater in bundle.updaters:
+            held = read_current(updater)
+            if held and held["id"] == old["id"]:
+                return {**old, "secret": held["secret"]}
+        return old
+
+    @staticmethod
     def _restorers_for(bundle: SecretBundle, old_cred: Credential) -> list[AppliedUpdate]:
+        if not old_cred.get("secret"):
+            return []
         return [
             AppliedUpdate(name=name, updater=_RestoreByWrite(updater, old_cred), snapshot={})
             for name, updater in bundle.updaters
@@ -521,7 +561,7 @@ class Orchestrator:
         Devuelve None si quedó todo bien; si falla, hace rollback y devuelve ese resultado.
         """
         incident_id = incident["id"]
-        old_cred = bundle.rotator.current()
+        old_cred = self._old_credential(bundle)
         try:
             for _, updater in reversed(bundle.updaters):
                 updater.write(old_cred)
@@ -653,11 +693,12 @@ class Orchestrator:
         incident: dict[str, Any],
         bundle: SecretBundle,
         known_secrets: list[str],
+        forward_only: bool = False,
     ) -> RotationResult:
         incident_id = incident["id"]
         secret_name = incident["secret_name"]
         rotator = bundle.rotator
-        old_cred = rotator.current()
+        old_cred = self._old_credential(bundle)
         if old_cred.get("secret"):
             known_secrets.append(old_cred["secret"])
 
@@ -805,8 +846,8 @@ class Orchestrator:
                 secret_name=secret_name,
                 rotator=rotator,
                 old_cred=old_cred,
-                new_cred=new_cred,
-                applied_updates=applied_updates,
+                new_cred=None if forward_only else new_cred,
+                applied_updates=[] if forward_only else applied_updates,
                 deployer=bundle.deployer,
                 health_checker=bundle.health_checker,
                 reason=f"{current_step}: {err_msg}",

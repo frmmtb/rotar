@@ -141,7 +141,12 @@ def perform_rollback(
                 item.updater.write(old_cred)
                 rewritten = True
                 verified_old = bool(item.updater.verify(old_cred))
-            elif not verified_old and restore_error is None and item.snapshot:
+            elif (
+                not verified_old
+                and restore_error is None
+                and item.snapshot
+                and getattr(item.updater, "readable", True)
+            ):
                 # El proveedor no expone el secreto viejo (Postgres no devuelve
                 # contraseñas): old_cred llega con secret="" y verify() no puede
                 # compararlo. Reescribirlo dejaría al consumidor con la clave VACÍA.

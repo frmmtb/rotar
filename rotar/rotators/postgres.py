@@ -16,6 +16,15 @@ from psycopg import sql
 from ..plugins import Credential
 
 ROLES = ("app_blue", "app_green")
+PENDIENTE = "rotar:pendiente"   # marca de la clave nueva mientras no está verificada
+
+
+def elegir_activo(filas: list[tuple[str, str | None]]) -> str:
+    """De los roles con login, el activo es el que no está marcado como pendiente."""
+    estables = sorted(nombre for nombre, nota in filas if nota != PENDIENTE)
+    if estables:
+        return estables[0]
+    return sorted(nombre for nombre, _ in filas)[0] if filas else ROLES[0]
 
 
 class PostgresRotator:
@@ -32,20 +41,28 @@ class PostgresRotator:
     def _meta(self, role: str) -> dict:
         return {"host": self.host, "port": self.port, "database": self.database, "user": role}
 
+    def _marcar(self, con, role: str, nota: str | None) -> None:
+        if nota is None:
+            con.execute(sql.SQL("COMMENT ON ROLE {} IS NULL").format(sql.Identifier(role)))
+        else:
+            con.execute(sql.SQL("COMMENT ON ROLE {} IS {}").format(sql.Identifier(role), sql.Literal(nota)))
+
     def _disable(self, role: str) -> None:
         with self._admin() as con:
             # contraseña aleatoria que nadie conoce + sin login + cortar sesiones abiertas
             con.execute(sql.SQL("ALTER ROLE {} NOLOGIN PASSWORD {}").format(
                 sql.Identifier(role), sql.Literal(secrets.token_urlsafe(32))))
             con.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = %s", (role,))
+            self._marcar(con, role, None)
 
     # -- interfaz Rotator -------------------------------------------------
     def current(self) -> Credential:
         with self._admin() as con:
             rows = con.execute(
-                "SELECT rolname FROM pg_roles WHERE rolname = ANY(%s) AND rolcanlogin", (list(ROLES),)
+                "SELECT rolname, shobj_description(oid, 'pg_authid') FROM pg_roles "
+                "WHERE rolname = ANY(%s) AND rolcanlogin", (list(ROLES),)
             ).fetchall()
-        active = rows[0][0] if rows else ROLES[0]
+        active = elegir_activo([(fila[0], fila[1]) for fila in rows])
         return {"id": active, "secret": "", "meta": self._meta(active)}
 
     def create(self) -> Credential:
@@ -53,6 +70,7 @@ class PostgresRotator:
         new_role = ROLES[1] if old == ROLES[0] else ROLES[0]
         new_secret = secrets.token_urlsafe(24)
         with self._admin() as con:
+            self._marcar(con, new_role, PENDIENTE)
             con.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
                 sql.Identifier(new_role), sql.Literal(new_secret)))
         return {"id": new_role, "secret": new_secret, "meta": self._meta(new_role)}
@@ -69,6 +87,9 @@ class PostgresRotator:
 
     def revoke(self, c: Credential) -> None:
         self._disable(c["id"])
+        with self._admin() as con:
+            for role in ROLES:
+                self._marcar(con, role, None)
 
     def discard(self, c: Credential) -> None:
         self._disable(c["id"])

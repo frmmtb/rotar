@@ -19,6 +19,11 @@ MARCOS = {
 }
 
 
+def _segundos(valor: float) -> str:
+    texto = f"{valor:.2f}" if valor < 10 else f"{valor:.0f}"
+    return texto.replace(".", ",") + " s"
+
+
 def draft(con, incident_id: int, marco: str = "chile") -> str:
     inc = con.execute("SELECT * FROM incidents WHERE id = ?", (incident_id,)).fetchone()
     steps = con.execute("SELECT ts, step, ok FROM steps WHERE incident_id = ? ORDER BY ts", (incident_id,)).fetchall()
@@ -35,7 +40,7 @@ def draft(con, incident_id: int, marco: str = "chile") -> str:
         f"- Credencial afectada: `{inc['secret_name']}` (huella `{inc['fingerprint'][:12]}`)",
         f"- Origen de la exposición: commit `{src.get('commit', '?')}`, archivo `{src.get('file', '?')}`",
         f"- Filtrada: {inc['leaked_at']} · Detectada: {inc['detected_at']} · Revocada: {inc['revoked_at'] or 'pendiente'}",
-        f"- Ventana de exposición: {inc['exposure_s']:.0f} s" if inc["exposure_s"] else "- Ventana de exposición: pendiente",
+        f"- Ventana de exposición: {_segundos(inc['exposure_s'])}" if inc["exposure_s"] is not None else "- Ventana de exposición: pendiente",
         f"- Estado: {inc['status']}",
         "",
         *([f"- Conexiones externas durante la exposición: {forense['FORENSICS'].get('external_connections', 0)}"]
