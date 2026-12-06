@@ -19,7 +19,9 @@ class HttpHealth:
         deadline = time.time() + self.timeout_s
         while time.time() < deadline:
             try:
-                r = requests.get(self.url, timeout=2)
+                # Se pasan key/user como query params: la app demo los ignora,
+                # y el mockapi los usa para validar la credencial.
+                r = requests.get(self.url, params={"key": c.get("secret", ""), "user": c.get("id", "")}, timeout=2)
                 body = r.json()
                 if r.status_code == 200 and body.get("db") == "ok" and body.get("user") == c["id"]:
                     return True

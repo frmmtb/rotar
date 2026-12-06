@@ -17,6 +17,7 @@ from .deploy import ComposeRestartDeployer, HotReloadDeployer
 from .health import HttpHealth
 from .orchestrator import rotate
 from .report import draft
+from .rotators.mockapi import MockApiRotator
 from .rotators.postgres import PostgresRotator
 from .updaters.env_file import EnvFileUpdater
 from .updaters.github import GitHubActionsUpdater
@@ -30,13 +31,23 @@ def load_secret(name: str, config: Path) -> dict:
 
 
 def build(sec: dict):
-    rotator = PostgresRotator(**sec["connection"])
+    provider = sec.get("provider", "postgres")
+    if provider == "postgres":
+        rotator = PostgresRotator(**sec["connection"])
+    elif provider == "mockapi":
+        rotator = MockApiRotator(**sec["connection"])
+    else:
+        raise ValueError(f"Proveedor no soportado: {provider}")
+
     updaters = []
-    for c in sec["consumers"]:
+    for c in sec.get("consumers", []):
         if c["type"] == "env_file":
             updaters.append(EnvFileUpdater(c["path"], c["keys"]))
         elif c["type"] == "github_actions":
             updaters.append(GitHubActionsUpdater(c["repo"], c["secret"], c.get("token_env", "GITHUB_TOKEN")))
+        else:
+            raise ValueError(f"Tipo de consumidor no soportado: {c['type']}")
+
     d = sec["deploy"]
     deployer = HotReloadDeployer() if d["type"] == "hot_reload" else ComposeRestartDeployer(d["file"], d["service"])
     health = HttpHealth(sec["health"]["url"], sec["health"].get("timeout_s", 30))

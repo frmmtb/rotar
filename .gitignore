@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
+demo/mockapi/state.json
+demo/mockapi/.env
