@@ -5,8 +5,12 @@ Nunca guarda el secreto: devuelve su huella y dónde apareció.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
+import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 
 from .plugins import fingerprint
@@ -49,14 +53,42 @@ def new_commits(repo: str, since: str | None) -> list[str]:
     return out.stdout.split()
 
 
+def _gitleaks(repo: str, commit: str) -> list[Finding]:
+    """Plan A: gitleaks sobre un commit. Si no está instalado o falla, devuelve []."""
+    if not shutil.which("gitleaks"):
+        return []
+    with tempfile.TemporaryDirectory() as tmp:
+        report = os.path.join(tmp, "r.json")
+        run = subprocess.run(["gitleaks", "git", repo, f"--log-opts=-1 {commit}", "--report-format", "json",
+                              "--report-path", report, "--no-banner", "--exit-code", "0"],
+                             capture_output=True, text=True)
+        if run.returncode != 0 or not os.path.exists(report):
+            return []
+        try:
+            items = json.loads(open(report).read() or "[]")
+        except ValueError:
+            return []
+    out = []
+    for it in items:
+        s = it.get("Secret")
+        if s:
+            out.append(Finding(f"gitleaks:{it.get('RuleID', '?')}", fingerprint(s), commit, it.get("File", "?"), s))
+    return out
+
+
 def scan_commit(repo: str, commit: str) -> list[Finding]:
     diff = subprocess.run(["git", "-C", repo, "show", "--format=", commit],
                           capture_output=True, text=True, check=True).stdout
-    return scan_diff(diff, commit)
+    found, seen = [], set()
+    # las regex van primero: traen `user` (postgres_url), que identify necesita
+    for f in scan_diff(diff, commit) + _gitleaks(repo, commit):
+        if f.fingerprint not in seen:
+            seen.add(f.fingerprint)
+            found.append(f)
+    return found
 
 # TODO(Diego): rotar watch -> cada 5 s: git pull, new_commits(), scan_commit(),
 #              identify(), db.create_incident() y llamar al orquestador.
-# TODO(Diego): integrar gitleaks (`gitleaks detect --log-opts=<rango> --report-format json`)
 
 
 from datetime import datetime, timezone
