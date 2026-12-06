@@ -55,6 +55,7 @@ rotar incidents
 rotar evidence 1                            # ¿alguien externo usó la clave? ¿quién la sigue intentando?
 rotar report 1 --marco chile                # borrador para la Ley 21.663 (también nis2 | sec)
 rotar dashboard                             # http://localhost:8800
+ROTAR_DEMO_CONTROLS=1 rotar dashboard      # panel con botones: Rotar ahora, Reiniciar demo y el atacante en vivo
 ```
 
 Para `rotar evidence`, pon en `rotar.yaml` → `trusted_clients` la IP de la app que imprime `./demo.sh`.

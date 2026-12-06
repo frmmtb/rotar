@@ -1,4 +1,4 @@
-﻿"""Dashboard de Rotar. Dueño: Joaquín.
+"""Dashboard de Rotar. Dueño: Joaquín.
 
 Expone el estado de rotar.db para la demo. Nunca expone secretos, solo huellas.
 """
@@ -11,6 +11,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import subprocess
+import sys
+import threading
+import urllib.request
+
+import yaml
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 
@@ -215,6 +221,139 @@ def incident_report(incident_id: int, marco: str = Query("chile")) -> JSONRespon
         )
     finally:
         con.close()
+
+
+# --- Control de la demo -------------------------------------------------------
+# Botones para correr la demo frente al jurado. Solo se activan con
+# ROTAR_DEMO_CONTROLS=1 y el dashboard escucha en 127.0.0.1 por defecto.
+# Ningún endpoint devuelve secretos: solo booleanos y el usuario activo.
+
+REPO = HERE.parent
+DEMO_SECRET = os.environ.get("ROTAR_DEMO_SECRET", "db_tienda")
+APP_HEALTH_URL = os.environ.get("ROTAR_DEMO_APP_URL", "http://localhost:8000/health")
+_demo_lock = threading.Lock()
+_demo: dict[str, Any] = {"proc": None, "last_exit": None, "action": None}
+
+
+def _demo_enabled() -> bool:
+    return os.environ.get("ROTAR_DEMO_CONTROLS") == "1"
+
+
+def _require_demo() -> None:
+    if not _demo_enabled():
+        raise HTTPException(status_code=403, detail="Controles de demo apagados (ROTAR_DEMO_CONTROLS=1 para activarlos)")
+
+
+def _read_env_file(path: Path) -> dict[str, str]:
+    vals: dict[str, str] = {}
+    for line in path.read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, v = line.split("=", 1)
+            vals[k.strip()] = v.strip()
+    return vals
+
+
+def _demo_cfg() -> dict[str, Any]:
+    cfg = yaml.safe_load((REPO / "rotar.yaml").read_text())
+    return next(s for s in cfg["secrets"] if s["name"] == DEMO_SECRET)
+
+
+def _leaked() -> dict[str, str]:
+    """La clave que "se filtra" en la demo: la del .env.example (pública a propósito)."""
+    vals = _read_env_file(REPO / "demo" / "app" / ".env.example")
+    return {"user": vals["DB_USER"], "password": vals["DB_PASSWORD"]}
+
+
+def _leaked_key_works() -> bool | None:
+    import psycopg
+
+    conn = _demo_cfg()["connection"]
+    leak = _leaked()
+    try:
+        with psycopg.connect(host=conn["host"], port=conn["port"], dbname=conn["database"],
+                             user=leak["user"], password=leak["password"], connect_timeout=2,
+                             application_name="rotar-demo-atacante"):
+            return True
+    except psycopg.OperationalError as exc:
+        return False if "password authentication failed" in str(exc) or "not permitted to log in" in str(exc) else None
+
+
+def _app_health() -> dict[str, Any]:
+    try:
+        with urllib.request.urlopen(APP_HEALTH_URL, timeout=2) as resp:
+            body = json.loads(resp.read().decode() or "{}")
+            return {"ok": resp.status == 200, "user": body.get("user")}
+    except Exception:
+        return {"ok": False, "user": None}
+
+
+def _busy() -> bool:
+    proc = _demo["proc"]
+    if proc is not None and proc.poll() is not None:
+        _demo["last_exit"] = proc.returncode
+        _demo["proc"] = None
+    return _demo["proc"] is not None
+
+
+@app.get("/demo/status")
+def demo_status() -> JSONResponse:
+    enabled = _demo_enabled()
+    data: dict[str, Any] = {"enabled": enabled}
+    if enabled:
+        with _demo_lock:
+            busy = _busy()
+            data.update(busy=busy, action=_demo["action"] if busy else None, last_exit=_demo["last_exit"])
+        data["app"] = _app_health()
+        data["leaked_key_works"] = _leaked_key_works()
+    return JSONResponse(data)
+
+
+@app.post("/demo/rotate")
+def demo_rotate() -> JSONResponse:
+    _require_demo()
+    with _demo_lock:
+        if _busy():
+            raise HTTPException(status_code=409, detail="Ya hay una rotación en curso")
+        cmd = [sys.executable, "-m", "rotar", "rotate", DEMO_SECRET, "--db", str(_db_path())]
+        _demo["proc"] = subprocess.Popen(cmd, cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _demo["action"] = "rotate"
+    return JSONResponse({"started": True})
+
+
+@app.post("/demo/reset")
+def demo_reset() -> JSONResponse:
+    """Deja la demo como al principio: app_blue activo con la clave filtrada, app_green sin login."""
+    _require_demo()
+    import psycopg
+    from psycopg import sql
+
+    from rotar.updaters.env_file import EnvFileUpdater
+
+    with _demo_lock:
+        if _busy():
+            raise HTTPException(status_code=409, detail="Espera a que termine la rotación en curso")
+        cfg = _demo_cfg()
+        conn = cfg["connection"]
+        admin_pw = os.environ.get(conn.get("admin_password_env", "PG_ADMIN_PASSWORD"))
+        if not admin_pw:
+            raise HTTPException(status_code=400, detail=f"Falta la variable {conn.get('admin_password_env')}")
+        leak = _leaked()
+        other = "app_green" if leak["user"] == "app_blue" else "app_blue"
+        with psycopg.connect(host=conn["host"], port=conn["port"], dbname=conn["database"],
+                             user=conn["admin_user"], password=admin_pw, autocommit=True,
+                             application_name="rotar") as con:
+            con.execute(sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
+                sql.Identifier(leak["user"]), sql.Literal(leak["password"])))
+            con.execute(sql.SQL("ALTER ROLE {} NOLOGIN").format(sql.Identifier(other)))
+            for role in (leak["user"], other):
+                con.execute(sql.SQL("COMMENT ON ROLE {} IS NULL").format(sql.Identifier(role)))
+            con.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = %s", (other,))
+        for consumer in cfg.get("consumers", []):
+            if consumer.get("type") == "env_file" and consumer.get("enabled", True):
+                EnvFileUpdater(str(REPO / consumer["path"]), consumer["keys"]).write(
+                    {"id": leak["user"], "secret": leak["password"], "meta": {}})
+        _demo["last_exit"] = None
+    return JSONResponse({"reset": True})
 
 
 if __name__ == "__main__":

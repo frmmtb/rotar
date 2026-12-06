@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -194,6 +194,22 @@
       main { grid-template-columns: 1fr; }
       .split { grid-template-columns: 1fr; }
     }
+    .demo { display: none; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 16px; align-items: stretch; margin-bottom: 18px; }
+    .demo.on { display: grid; }
+    .demo .label { color: #b9d7ef; font-size: 13px; text-transform: uppercase; letter-spacing: 1.3px; }
+    .demo .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .demo .big { font-size: 26px; font-weight: 800; letter-spacing: .3px; margin-top: 6px; }
+    .demo .attacker.alive { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger) inset; }
+    .demo .attacker.alive .big { color: var(--danger); }
+    .demo .attacker.dead { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+    .demo .attacker.dead .big { color: var(--ok); }
+    .demo .actions { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+    .demo button.go { font: 700 16px var(--sans); padding: 14px 22px; border-radius: 12px; border: 0; cursor: pointer;
+      background: var(--accent); color: #062018; }
+    .demo button.go:disabled { opacity: .5; cursor: wait; }
+    .demo button.reset { font: 600 13px var(--sans); padding: 8px 14px; border-radius: 10px; cursor: pointer;
+      background: transparent; color: var(--muted); border: 1px solid var(--line); }
+    @media (max-width: 1200px) { .demo.on { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -209,6 +225,27 @@
   </header>
 
   <main>
+    <section class="demo" id="demoPanel">
+      <div class="panel attacker" id="attackerCard">
+        <div class="label">Atacante con la clave filtrada</div>
+        <div class="big" id="attackerValue">--</div>
+        <div class="sub muted" id="attackerSub">Intenta entrar a Postgres cada segundo</div>
+      </div>
+      <div class="panel">
+        <div class="label">App de la tienda</div>
+        <div class="big" id="appValue">--</div>
+        <div class="sub muted" id="appSub">-</div>
+      </div>
+      <div class="panel">
+        <div class="label">Rotación</div>
+        <div class="big" id="rotValue">Lista</div>
+        <div class="sub muted" id="rotSub">Nunca revoca la vieja antes de verificar la nueva</div>
+      </div>
+      <div class="actions">
+        <button class="go" id="btnRotate">Rotar ahora</button>
+        <button class="reset" id="btnReset">Reiniciar demo</button>
+      </div>
+    </section>
     <section class="hero">
       <div class="counter panel">
         <div class="label">Ventana de exposición</div>
@@ -561,6 +598,42 @@
 
     setupTabs();
     refresh();
+    async function demoRefresh() {
+      let d;
+      try { d = await (await fetch('/demo/status', {cache: 'no-store'})).json(); } catch (e) { return; }
+      const panel = $('demoPanel');
+      if (!d.enabled) { panel.classList.remove('on'); return; }
+      panel.classList.add('on');
+      const card = $('attackerCard');
+      card.classList.remove('alive', 'dead');
+      if (d.leaked_key_works === true) {
+        card.classList.add('alive'); $('attackerValue').textContent = '✔ ENTRA';
+        $('attackerSub').textContent = 'La clave filtrada todavía sirve';
+      } else if (d.leaked_key_works === false) {
+        card.classList.add('dead'); $('attackerValue').textContent = '✘ DENEGADO';
+        $('attackerSub').textContent = 'La clave filtrada ya no sirve';
+      } else {
+        $('attackerValue').textContent = '?'; $('attackerSub').textContent = 'No se pudo contactar a Postgres';
+      }
+      $('appValue').textContent = d.app && d.app.ok ? '● Arriba' : '● Caída';
+      $('appValue').className = 'big ' + (d.app && d.app.ok ? 'good' : 'bad');
+      $('appSub').textContent = d.app && d.app.user ? 'Conectada como ' + d.app.user : 'Sin respuesta en /health';
+      $('btnRotate').disabled = !!d.busy;
+      $('btnReset').disabled = !!d.busy;
+      if (d.busy) { $('rotValue').textContent = 'Rotando…'; }
+      else if (d.last_exit === 0) { $('rotValue').textContent = 'Terminada'; }
+      else if (d.last_exit !== null && d.last_exit !== undefined) { $('rotValue').textContent = 'Terminó con aviso'; }
+      else { $('rotValue').textContent = 'Lista'; }
+    }
+    async function demoPost(path) {
+      const r = await fetch(path, {method: 'POST'});
+      if (!r.ok) { try { alert((await r.json()).detail); } catch (e) {} }
+      demoRefresh(); refresh();
+    }
+    $('btnRotate').addEventListener('click', () => { $('btnRotate').disabled = true; demoPost('/demo/rotate'); });
+    $('btnReset').addEventListener('click', () => demoPost('/demo/reset'));
+    demoRefresh();
+    setInterval(demoRefresh, 700);
     setInterval(refresh, 1000);
     setInterval(tick, 200);
   </script>
