@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 
@@ -100,25 +101,33 @@ def _git(repo: str, *args: str) -> str:
 
 def scan_once(repo: str, config_path: str | None = None, db_path: str | None = None) -> list[dict]:
     """Una pasada: commits nuevos -> hallazgos -> incidentes. La llama `rotar watch` (cli.py, de Nicolás)."""
-    state = Path(repo) / ".git" / "rotar_last"      # dentro de .git: nunca se commitea
+    p = Path(_git(repo, "rev-parse", "--git-path", "rotar_last"))   # dentro de .git (también en worktrees): nunca se commitea
+    state = p if p.is_absolute() else Path(repo) / p
     head = _git(repo, "rev-parse", "HEAD")
     if not state.exists():                          # primera vez: no re-escanear la historia
         state.write_text(head)
         return []
     if _git(repo, "remote"):
-        subprocess.run(["git", "-C", repo, "pull", "--ff-only", "-q"])
-        head = _git(repo, "rev-parse", "HEAD")
+        try:
+            subprocess.run(["git", "-C", repo, "pull", "--ff-only", "-q"], check=True, capture_output=True)
+            head = _git(repo, "rev-parse", "HEAD")
+        except Exception as exc:   # sin red, sin ff, etc.: se sigue con lo local; no se imprime la salida de git (puede traer la URL del remoto)
+            print(f"[rotar] git pull falló ({type(exc).__name__}); se escanea lo que hay en local", file=sys.stderr)
     out = []
     for c in reversed(new_commits(repo, state.read_text().strip())):
         for f in scan_commit(repo, c):
-            from .identify import identify           # aquí adentro: evita import circular
-            name = identify(f, Path(config_path or "rotar.yaml"))
-            if not name:
-                continue
-            ts = _git(repo, "show", "-s", "--format=%ct", c)
-            leaked_at = datetime.fromtimestamp(int(ts), timezone.utc).isoformat()   # exposición real: desde el commit
-            inc = db.create_incident(name, f.fingerprint, {"commit": c, "file": f.file, "rule": f.rule},
-                                     leaked_at, db_path=db_path, known_secrets=[f.secret])
-            out.append({"incident_id": inc, "secret": f.secret})
+            try:
+                from .identify import identify       # aquí adentro: evita import circular
+                name = identify(f, Path(config_path or "rotar.yaml"))
+                if not name:
+                    continue
+                ts = _git(repo, "show", "-s", "--format=%ct", c)
+                leaked_at = datetime.fromtimestamp(int(ts), timezone.utc).isoformat()   # exposición real: desde el commit
+                inc = db.create_incident(name, f.fingerprint, {"commit": c, "file": f.file, "rule": f.rule},
+                                         leaked_at, db_path=db_path, known_secrets=[f.secret])
+                out.append({"incident_id": inc, "secret": f.secret})
+            except Exception as exc:                 # un hallazgo roto no debe frenar a los demás; NUNCA se imprime el secreto
+                print(f"[rotar] no se pudo procesar {f.rule} en {f.file} (huella {f.fingerprint[:12]}): {type(exc).__name__}",
+                      file=sys.stderr)
     state.write_text(head)
     return out
