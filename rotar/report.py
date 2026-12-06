@@ -32,7 +32,7 @@ def draft(con, incident_id: int, marco: str = "chile") -> str:
         "",
         "> Borrador generado por Rotar para revisión humana. No enviar sin revisar.",
         "",
-        f"- Credencial afectada: `{inc['secret_name']}` (huella `{inc['fingerprint']}`)",
+        f"- Credencial afectada: `{inc['secret_name']}` (huella `{inc['fingerprint'][:12]}`)",
         f"- Origen de la exposición: commit `{src.get('commit', '?')}`, archivo `{src.get('file', '?')}`",
         f"- Filtrada: {inc['leaked_at']} · Detectada: {inc['detected_at']} · Revocada: {inc['revoked_at'] or 'pendiente'}",
         f"- Ventana de exposición: {inc['exposure_s']:.0f} s" if inc["exposure_s"] else "- Ventana de exposición: pendiente",

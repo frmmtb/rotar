@@ -75,6 +75,7 @@ def _incident_payload(row: sqlite3.Row) -> dict[str, Any]:
     except json.JSONDecodeError:
         source = {"raw": data.get("source")}
     data["source"] = source
+    data["fingerprint"] = (data.get("fingerprint") or "")[:12]   # la db guarda el sha256 completo; se sirve solo la huella corta
     data["exposure"] = _exposure(row)
     return data
 

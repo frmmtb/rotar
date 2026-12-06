@@ -173,3 +173,18 @@ def test_missing_incident_returns_404(tmp_path, monkeypatch):
         assert client.get("/incidents/999/report?marco=chile").status_code == 404
     finally:
         con.close()
+
+
+def test_huella_se_sirve_y_se_reporta_solo_con_12_caracteres():
+    from rotar.report import draft
+    full = "ab" * 32
+    from dashboard.app import _incident_payload
+    import sqlite3
+    c = sqlite3.connect(":memory:"); c.row_factory = sqlite3.Row
+    c.executescript("CREATE TABLE incidents (id INTEGER, secret_name TEXT, fingerprint TEXT, source TEXT, leaked_at TEXT, detected_at TEXT, revoked_at TEXT, status TEXT, exposure_s REAL);"
+                    "CREATE TABLE steps (id INTEGER PRIMARY KEY, incident_id INT, ts TEXT, step TEXT, ok INT, detail TEXT);")
+    c.execute("INSERT INTO incidents VALUES (1,'db',?,'{}','2026-12-06T00:00:00Z','2026-12-06T00:00:01Z',NULL,'DETECTED',NULL)", (full,))
+    row = c.execute("SELECT * FROM incidents").fetchone()
+    assert _incident_payload(row)["fingerprint"] == full[:12]
+    md = draft(c, 1, "chile")
+    assert full not in md and full[:12] in md
