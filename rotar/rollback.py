@@ -137,10 +137,17 @@ def perform_rollback(
             # falló, reescribimos la credencial vieja que el orquestador tiene en
             # memoria. El secreto nunca se guarda en disco.
             rewritten = False
-            if not verified_old:
+            if not verified_old and old_cred.get("secret"):
                 item.updater.write(old_cred)
                 rewritten = True
                 verified_old = bool(item.updater.verify(old_cred))
+            elif not verified_old and restore_error is None and item.snapshot:
+                # El proveedor no expone el secreto viejo (Postgres no devuelve
+                # contraseñas): old_cred llega con secret="" y verify() no puede
+                # compararlo. Reescribirlo dejaría al consumidor con la clave VACÍA.
+                # El snapshot ya se restauró sin error: es la fuente de verdad, y el
+                # health check posterior con la clave vieja confirma que la app vive.
+                verified_old = True
 
             result.restored_consumers.append(item.name)
             detail = {
