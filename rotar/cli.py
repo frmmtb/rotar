@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import json
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -229,6 +230,45 @@ def resume(
 
     for res in results:
         _print_result(res)
+
+
+@app.command()
+def evidence(
+    incident_id: int = typer.Argument(..., help="ID del incidente."),
+    config: Path = typer.Option(Path("rotar.yaml"), "--config", "-c", help="Ruta a rotar.yaml."),
+    db_path: Optional[Path] = typer.Option(None, "--db", help="Ruta a rotar.db."),
+) -> None:
+    """Evidencia forense desde el log de Postgres: uso externo durante la exposición e intentos tras revocar."""
+    import yaml
+    from rotar import forensics
+
+    inc = db.get_incident(incident_id, db_path=db_path)
+    if inc is None:
+        console.print(f"[red]Incidente #{incident_id} no encontrado.[/red]")
+        raise typer.Exit(code=1)
+    sec = next((s for s in yaml.safe_load(Path(config).read_text())["secrets"] if s["name"] == inc["secret_name"]), {})
+    cmd = (sec.get("logs") or {}).get("cmd")
+    if not cmd:
+        console.print("[red]Error:[/red] falta logs.cmd para este secreto en rotar.yaml.")
+        raise typer.Exit(code=1)
+    role = next((s["detail"].get("old_id") for s in inc["steps"] if s["step"] in ("OLD_REVOKED", "NEW_CREATED")
+                 and isinstance(s["detail"], dict) and s["detail"].get("old_id")), None)
+    if not role:
+        console.print("[red]Error:[/red] el incidente aún no revocó ninguna credencial; no hay rol que investigar.")
+        raise typer.Exit(code=1)
+    lines = forensics.read_log(cmd)
+    start = db.parse_iso(inc["leaked_at"])
+    end = db.parse_iso(inc["revoked_at"]) if inc["revoked_at"] else datetime.now(timezone.utc)
+    used = forensics.used_during_window(lines, role, sec.get("trusted_clients", []), start, end)
+    traps = forensics.trap_hits(lines, role, end)
+    db.record_step(incident_id, "FORENSICS", True, {"role": role, "external_connections": len(used),
+                                                     "ips": sorted({u["ip"] for u in used})}, db_path=db_path)
+    db.record_step(incident_id, "TRAP", True, {"role": role, "attempts": traps}, db_path=db_path)
+    console.print(f"Conexiones externas durante la exposición: [bold]{len(used)}[/bold]")
+    for ip, n in traps.items():
+        console.print(f"Intentos posteriores con la clave revocada: [bold]{n}[/bold] desde {ip}")
+    if not traps:
+        console.print("Intentos posteriores con la clave revocada: 0")
 
 
 @app.command()

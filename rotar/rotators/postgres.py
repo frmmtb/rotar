@@ -60,7 +60,8 @@ class PostgresRotator:
     def validate(self, c: Credential) -> bool:
         try:
             with psycopg.connect(host=self.host, port=self.port, dbname=self.database,
-                                 user=c["id"], password=c["secret"], connect_timeout=3) as con:
+                                 user=c["id"], password=c["secret"], connect_timeout=3,
+                                 application_name="rotar") as con:
                 con.execute("SELECT 1")
             return True
         except psycopg.Error:

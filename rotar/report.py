@@ -24,17 +24,23 @@ def draft(con, incident_id: int, marco: str = "chile") -> str:
     steps = con.execute("SELECT ts, step, ok FROM steps WHERE incident_id = ? ORDER BY ts", (incident_id,)).fetchall()
     m = MARCOS[marco]
     src = json.loads(inc["source"])
+    forense = {r["step"]: json.loads(r["detail"] or "{}") for r in
+               con.execute("SELECT step, detail FROM steps WHERE incident_id = ? AND step IN ('FORENSICS','TRAP') ORDER BY id", (incident_id,))}
     lines = [
         f"# Borrador de reporte de incidente — {m['nombre']}",
         f"Plazos: {m['plazos']}",
         "",
         "> Borrador generado por Rotar para revisión humana. No enviar sin revisar.",
         "",
-        f"- Credencial afectada: `{inc['secret_name']}` (huella `{inc['fingerprint']}`)",
+        f"- Credencial afectada: `{inc['secret_name']}` (huella `{inc['fingerprint'][:12]}`)",
         f"- Origen de la exposición: commit `{src.get('commit', '?')}`, archivo `{src.get('file', '?')}`",
         f"- Filtrada: {inc['leaked_at']} · Detectada: {inc['detected_at']} · Revocada: {inc['revoked_at'] or 'pendiente'}",
         f"- Ventana de exposición: {inc['exposure_s']:.0f} s" if inc["exposure_s"] else "- Ventana de exposición: pendiente",
         f"- Estado: {inc['status']}",
+        "",
+        *([f"- Conexiones externas durante la exposición: {forense['FORENSICS'].get('external_connections', 0)}"]
+          if "FORENSICS" in forense else []),
+        *[f"- Intentos posteriores con la clave revocada: {n} desde {ip}" for ip, n in forense.get("TRAP", {}).get("attempts", {}).items()],
         "",
         "## Medidas de mitigación (cronología)",
         *[f"- {s['ts']} · {s['step']} · {'ok' if s['ok'] else 'falló'}" for s in steps],

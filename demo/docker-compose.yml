@@ -5,7 +5,7 @@
 services:
   db:
     image: postgres:16
-    command: ["postgres", "-c", "log_connections=on", "-c", "log_line_prefix=%m %h %u "]
+    command: ["postgres", "-c", "log_connections=on", "-c", "log_line_prefix=%m %h %u %a "]
     environment:
       POSTGRES_DB: tienda
       POSTGRES_USER: postgres

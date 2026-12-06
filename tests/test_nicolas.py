@@ -561,10 +561,12 @@ class NicolasSuiteTests(unittest.TestCase):
                 status=db.STATUS_DETECTED,
                 db_path=self.db_path,
             )
-            res_watch = runner.invoke(
-                cli.app,
-                ["watch", ".", "--once", "--db", str(self.db_path)],
-            )
+            # scan_once no debe tocar el repo real (.git/rotar_last) ni Postgres
+            with patch("rotar.detect.scan_once", return_value=[]):
+                res_watch = runner.invoke(
+                    cli.app,
+                    ["watch", ".", "--once", "--db", str(self.db_path)],
+                )
             self.assertEqual(res_watch.exit_code, 0)
             self.assertIn("CLOSED", res_watch.stdout)
 
