@@ -1,19 +1,29 @@
 # Resultados del benchmark
 
-Medido el 5 de diciembre de 2026 (22:40) sobre el main con el núcleo de Nicolás: Postgres 16 + app FastAPI,
+Medido el 6 de diciembre de 2026 (11:15) sobre el main con el núcleo de Nicolás: Postgres 16 + app FastAPI,
 con **40 peticiones por segundo de tráfico real** a `/productos` durante toda la rotación.
 3 corridas por estrategia. Se reporta la mediana.
 
 | Estrategia | Errores que vieron los usuarios | Segundos de caída | Exposición (detección → clave filtrada muerta) | Pasos humanos | Rollback si algo falla |
 | --- | --- | --- | --- | --- | --- |
-| Revocar primero (botón de revocar sin actualizar consumidores) | 60 (23%) | 28,2 s* | 0,22 s | 3 | No aplica |
-| Cambio en el lugar (script típico: cambiar clave y luego config) | 7 (3,3%) | 2,0 s | 0,23 s | 1 | No |
-| **Rotar** | **0 (0%)** | **0 s** | **0,44 s** | **0** | **10/10 consistentes** |
+| Revocar primero (botón de revocar sin actualizar consumidores) | 60 (22,9%) | 28,1 s* | 0,23 s | 3 | No aplica |
+| Cambio en el lugar (AWS single user, roles estáticos de Vault, scripts) | 8 (3,9%) | 2,1 s | 0,24 s | 1 | No |
+| AWS Secrets Manager, usuarios alternados | 0 (0%) | 0 s | **nunca: la clave filtrada sigue viva** (3/3) | 0 | No aplica |
+| **Rotar** | **0 (0%)** | **0 s** | **0,45 s** | **0** | **10/10 consistentes** |
 
 \* Con una persona que reacciona en 30 s. En la realidad, el 40% de las organizaciones tarda
 semanas o más en revocar una API key (GitGuardian), así que la caída real es mucho mayor.
 
 **De punta a punta con `rotar watch`** (hora del commit con la clave → clave muerta): ~1,2 s.
+
+## Rotar vs. la competencia
+
+![Rotar vs. las estrategias que se usan hoy](competencia.png)
+
+Se regenera con `pip install -e ".[bench]" && python -m bench.competencia` a partir de `bench/results.json`.
+Todo medido. Se emula la estrategia de cada competidor, no su producto. AWS "usuarios alternados" se emuló en su
+mejor caso (rotando en el instante de la detección): según la documentación de AWS, después de rotar las dos
+credenciales siguen válidas, así que la filtrada no muere hasta la próxima rotación programada.
 
 ## Rollback (fallos inyectados)
 

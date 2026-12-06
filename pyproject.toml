@@ -16,6 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+bench = ["matplotlib"]                          # gráfico de bench/competencia.py
 dev = ["pytest>=8", "httpx2"]   # httpx2: TestClient de starlette (tests del dashboard)
 
 [project.scripts]
