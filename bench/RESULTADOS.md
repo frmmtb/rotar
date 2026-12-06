@@ -6,7 +6,7 @@ con **40 peticiones por segundo de tráfico real** a `/productos` durante toda l
 
 | Estrategia | Errores que vieron los usuarios | Segundos de caída | Exposición (detección → clave filtrada muerta) | Pasos humanos | Rollback si algo falla |
 | --- | --- | --- | --- | --- | --- |
-| Revocar primero (botón de revocar sin actualizar consumidores) | 60 (22,9%) | 28,1 s* | 0,23 s | 3 | No aplica |
+| GitGuardian: revocar en un clic y después cambiar la clave (revocar primero) | 60 (22,9%) | 28,1 s* | 0,23 s | 3 | No aplica |
 | Cambio en el lugar (AWS single user, roles estáticos de Vault, scripts) | 8 (3,9%) | 2,1 s | 0,24 s | 1 | No |
 | AWS Secrets Manager, usuarios alternados | 0 (0%) | 0 s | **nunca: la clave filtrada sigue viva** (3/3) | 0 | No aplica |
 | **Rotar** | **0 (0%)** | **0 s** | **0,45 s** | **0** | **10/10 consistentes** |

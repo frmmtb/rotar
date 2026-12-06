@@ -14,7 +14,7 @@ la vieja, con rollback si algo falla. Hecho en Hack Infra Futuro 2026, track Inf
 
 | | Errores | Caída | Exposición | Pasos humanos | Rollback |
 | --- | --- | --- | --- | --- | --- |
-| Revocar primero (botón de un escáner) | 60 (23%) | 28,1 s | 0,23 s | 3 | — |
+| GitGuardian (revocar en un clic) | 60 (23%) | 28,1 s | 0,23 s | 3 | — |
 | Cambio en el lugar (AWS single user, Vault) | 8 (3,9%) | 2,1 s | 0,24 s | 1 | No |
 | AWS Secrets Manager (usuarios alternados) | 0 | 0 s | **nunca: la filtrada sigue viva** | 0 | — |
 | **Rotar** | **0** | **0 s** | **0,45 s** | **0** | **10/10** |

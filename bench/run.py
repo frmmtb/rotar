@@ -9,9 +9,9 @@ Mide, con tráfico real contra la app demo:
   - si el sistema queda consistente cuando algo falla (rollback)
 
 Estrategias comparadas (se emula la ESTRATEGIA, no el producto de cada empresa):
-  revocar_primero  -> revocación en un clic sin actualizar consumidores
-                      (ej.: el botón de revocar de un scanner). La app queda caída
-                      hasta que una persona configura una clave nueva.
+  revocar_primero  -> el flujo de GitGuardian: botón "Revoke" que invalida el secreto al
+                      instante, y después una persona cambia el valor en el vault/config.
+                      La app queda caída hasta que la clave nueva llega.
   cambio_en_lugar  -> script típico: cambia la contraseña del mismo usuario y después
                       actualiza el .env. Hay una ventana con la clave nueva aún no desplegada.
   aws_usuarios_alternados -> la rotación "alternating users" de AWS Secrets Manager:

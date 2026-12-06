@@ -6,7 +6,9 @@ datos publicados de la industria. Lo medido y lo publicado se rotulan por separa
     python -m bench.competencia            # imprime la tabla y escribe bench/competencia.png/.svg
 
 Qué estrategia emula cada fila (se emula la ESTRATEGIA, no el producto):
-- "Revocar primero" = botón de revocar de un escáner (p. ej. GitGuardian) sin actualizar la app.
+- "GitGuardian (revocar en un clic)" = su flujo publicado: botón Revoke que invalida el secreto al
+  instante, PR con sugerencias y cambio del valor en el vault. Revoca ANTES de que la app tenga la clave
+  nueva, así que la app queda caída hasta que una persona termina el cambio (estrategia revocar_primero).
 - "Cambio en el lugar" = cambiar la clave del mismo usuario y después la config (rotación "single user"
   de AWS, roles estáticos de Vault, scripts y runbooks).
 - "AWS usuarios alternados" = la rotación sin caída de AWS Secrets Manager; según su documentación,
@@ -19,7 +21,7 @@ import statistics
 from pathlib import Path
 
 HERE = Path(__file__).parent
-NOMBRES = {"revocar_primero": "Revocar primero\n(botón de un escáner)",
+NOMBRES = {"revocar_primero": "GitGuardian\n(revocar en un clic)",
            "cambio_en_lugar": "Cambio en el lugar\n(AWS single user, Vault, script)",
            "aws_usuarios_alternados": "AWS Secrets Manager\n(usuarios alternados)",
            "rotar": "Rotar"}
@@ -145,7 +147,7 @@ def grafico(m: dict[str, dict], salida: Path = HERE / "competencia") -> None:
                  fontsize=22, fontweight="bold", color=TEXTO)
     fig.text(0.06, 0.02,
              "Medido con 40 peticiones/s de tráfico real contra Postgres 16, mediana de 3 corridas por estrategia. "
-             "Se emula la estrategia de cada uno, no su producto. Revocar primero asume que una persona reacciona en 30 s.\n"
+             "Se emula la estrategia de cada uno, no su producto. GitGuardian: revocar en un clic y luego una persona pone la clave nueva (asume 30 s).\n"
              "AWS usuarios alternados: según la documentación de AWS, tras rotar ambas credenciales siguen válidas; "
              "se emuló en su mejor caso (rotando en el instante de la detección). La clave filtrada siguió viva en 3/3 corridas.",
              fontsize=11, color=TEXTO_2, ha="left", va="bottom")
