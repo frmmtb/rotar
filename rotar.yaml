@@ -18,12 +18,15 @@ secrets:
       - type: env_file
         path: ./demo/app/.env
         keys: {user: DB_USER, password: DB_PASSWORD}
-      # - type: github_actions        # activar cuando Joaquín tenga el repo de prueba
-      #   repo: frmmtb/rotar-demo-tienda
-      #   secret: DB_PASSWORD
-      #   token_env: GITHUB_TOKEN
+      # Para activarlo: crear el repo de prueba, copiar demo/github-actions/ci.yml a
+      # .github/workflows/, exportar GITHUB_TOKEN y cambiar enabled a true.
+      - type: github_actions
+        enabled: false
+        repo: frmmtb/rotar-demo-tienda
+        secret: DB_PASSWORD
+        token_env: GITHUB_TOKEN
     deploy: {type: hot_reload}       # o {type: compose, file: demo/docker-compose.yml, service: app}
-    health: {url: http://localhost:8000/health, timeout_s: 30}
+    health: {url: http://localhost:8000/health, expect_status: 200, timeout_s: 30}
 
   - name: mockapi_demo
     provider: mockapi

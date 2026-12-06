@@ -32,5 +32,15 @@ benchmarks. 33 tests en verde.
 ## Joaquín · consumidores, dashboard, reporte y pitch
 - [x] `rotar/updaters/env_file.py`, `rotar/updaters/github.py`, `rotar/report.py`
 - [x] Dashboard con línea de tiempo y contador de exposición (`rotar dashboard`)
-- [ ] Repo de prueba `rotar-demo-tienda` y activar el consumidor de GitHub en `rotar.yaml`
+- [x] Consumidor de GitHub registrado en `rotar.yaml` con `enabled: false` y workflow listo en `demo/github-actions/ci.yml`
+- [ ] Crear el repo de prueba `rotar-demo-tienda`, exportar `GITHUB_TOKEN` y cambiar `enabled` a `true`
 - [ ] Pitch de 90 s y video de respaldo
+
+## Cierre de brechas (6-dic)
+- [x] Retomar un incidente con Postgres ya no escribe una clave vacía (`Orchestrator._old_credential` y recuperación hacia adelante)
+- [x] El rollback de GitHub Actions escribe la clave vieja aunque Postgres no la devuelva, y no da por restaurado lo que no pudo leer
+- [x] `current()` de Postgres es determinista tras `create()` (marca `rotar:pendiente`)
+- [x] `identify.py` cumple el contrato (`is_alive`), compara huellas con los consumidores y sirve para cualquier proveedor
+- [x] El reporte muestra exposiciones menores a un segundo (0,44 s en vez de 0 s)
+- [x] `tests/test_cierre_brechas.py` cubre cada arreglo
+- [ ] Volver a medir `bench/run.py` y unificar las cifras del PDF con las del README (59/8/0,42 s contra 60/7/0,44 s)

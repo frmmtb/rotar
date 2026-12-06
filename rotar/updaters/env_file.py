@@ -14,6 +14,8 @@ from ..plugins import Credential
 
 
 class EnvFileUpdater:
+    readable = True
+
     def __init__(self, path: str, keys: dict):
         self.path = Path(path)
         self.user_key = keys["user"]
@@ -51,6 +53,16 @@ class EnvFileUpdater:
 
     def restore(self, snap: dict) -> None:
         self._write_values(snap)
+
+    def current_credential(self) -> Credential | None:
+        try:
+            vals = self._read()
+        except FileNotFoundError:
+            return None
+        user, password = vals.get(self.user_key), vals.get(self.password_key)
+        if not user or not password:
+            return None
+        return {"id": user, "secret": password, "meta": {}}
 
     def verify(self, c: Credential) -> bool:
         vals = self._read()

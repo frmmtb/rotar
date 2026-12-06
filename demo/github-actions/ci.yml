@@ -1,0 +1,14 @@
+# Copiar a .github/workflows/ci.yml en el repo de prueba.
+# Usa el secreto DB_PASSWORD que Rotar actualiza; nunca lo imprime.
+name: ci
+on: [push]
+
+jobs:
+  usa-la-clave:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar que el secreto existe
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: test -n "$DB_PASSWORD" && echo "DB_PASSWORD presente"
