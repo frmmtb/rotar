@@ -9,6 +9,8 @@ secrets:
       database: tienda
       admin_user: postgres
       admin_password_env: PG_ADMIN_PASSWORD
+    logs: {cmd: [docker, logs, --since, 10m, demo-db-1]}
+    trusted_clients: [172.18.0.4]   # IP de la app (docker inspect demo-app-1)
     strategy: alternating            # app_blue <-> app_green
     consumers:
       - type: env_file
