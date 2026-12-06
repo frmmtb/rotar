@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "httpx2"]   # httpx2: TestClient de starlette (tests del dashboard)
 
 [project.scripts]
 rotar = "rotar.cli:main"

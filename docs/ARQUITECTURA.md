@@ -10,8 +10,8 @@ Se cumple con tres piezas: usuarios alternados (`app_blue` ↔ `app_green`), ver
 
 | # | Paso | Pieza | Tiempo medido (mediana de 5) |
 | --- | --- | --- | --- |
-| 1 | Detectar la clave en un commit y guardar solo su huella | `rotar/detect.py` | — (pendiente: `rotar watch`) |
-| 2 | Confirmar que es nuestra y que sigue viva | `rotar/identify.py` | — (pendiente) |
+| 1 | Detectar la clave en un commit nuevo (gitleaks + regex) y guardar solo su huella | `rotar/detect.py` (`rotar watch`) | cada 5 s |
+| 2 | Confirmar que es nuestra y que sigue viva (intenta entrar con ella) | `rotar/identify.py` | incluido en los ~1,2 s de punta a punta |
 | 3 | Crear o activar la credencial nueva y probar que conecta | `rotar/rotators/postgres.py` | 24 ms |
 | 4 | Escribirla en cada consumidor registrado | `rotar/updaters/` | 3 ms |
 | 5 | Desplegar: la app relee el `.env` sola | `rotar/deploy.py` | 202 ms |
@@ -27,17 +27,20 @@ Medido: 10/10 corridas con fallos inyectados terminaron consistentes (`bench/rol
 
 | Pieza | Estado | Dueño |
 | --- | --- | --- |
-| Orquestador con rollback | ✔ medido | Nicolás |
+| Orquestador con rollback y reanudación (`rotar resume`) | ✔ medido | Nicolás |
 | Rotador Postgres (usuarios alternados) | ✔ medido | Martín |
 | Actualizador `.env` | ✔ medido | Joaquín |
 | Actualizador GitHub Actions | Código listo, por probar | Joaquín |
 | Despliegue por recarga en caliente | ✔ medido | Martín |
 | Despliegue con `docker compose restart` | Código listo, por probar | Martín |
 | Verificación `/health` + conexión directa | ✔ medido | Martín |
-| Detector (regex) | ✔ con tests; falta `rotar watch` | Diego |
-| Identificador | Pendiente | Diego |
+| Detector (`rotar watch`: gitleaks + regex, dedup por huella) | ✔ probado de punta a punta: commit → CLOSED en ~1,2 s | Diego |
+| Identificador | ✔ probado contra Postgres | Diego |
+| Forense (`rotar evidence`: uso externo durante la exposición + trampa post-revocación) | ✔ con tests | Diego |
+| Segunda credencial: mockapi | ✔ rotación probada | Martín |
+| Entorno demo con Docker (`./demo.sh`) | ✔ probado | Martín |
 | Reporte regulatorio (Chile, NIS2, SEC) | ✔ genera borrador | Joaquín |
-| Dashboard | Pendiente | Joaquín |
+| Dashboard (`rotar dashboard`, puerto 8800) | ✔ con tests | Joaquín |
 | Fuentes: alertas de secret scanning, logs y CI | Próximo conector | — |
 | Rotadores AWS IAM, Vault; actualizadores Kubernetes, Vault | Próximo conector | — |
 
