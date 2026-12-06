@@ -326,3 +326,16 @@ def get_resumable_incidents(db_path: str | Path | None = None) -> list[dict[str,
         inc["steps"] = get_steps(inc["id"], db_path=db_path)
         result.append(inc)
     return result
+
+
+# --- Compatibilidad con la API original (la usan dashboard/app.py y report.py) ---
+# El núcleo nuevo renombró connect() -> get_connection() y STATES -> STATUS_*.
+# Estos alias mantienen funcionando el código escrito contra la API anterior.
+STATES = [*NORMAL_FLOW, STATUS_ROLLING_BACK, STATUS_ROLLED_BACK]
+DB_PATH = resolve_db_path()
+
+
+def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
+    """Alias de get_connection() que además crea el esquema si no existe."""
+    init_db(db_path)
+    return get_connection(db_path)
