@@ -31,3 +31,8 @@ services:
       - "8000:8000"
     volumes:
       - ./app:/config        # Rotar escribe ./app/.env y la app lo relee sola
+
+  mockapi:
+    build: ./mockapi
+    ports:
+      - "9000:9000"

@@ -20,3 +20,15 @@ secrets:
       #   token_env: GITHUB_TOKEN
     deploy: {type: hot_reload}       # o {type: compose, file: demo/docker-compose.yml, service: app}
     health: {url: http://localhost:8000/health, timeout_s: 30}
+
+  - name: mockapi_demo
+    provider: mockapi
+    connection:
+      base_url: http://localhost:9000
+      state_file: ./demo/mockapi/state.json
+    consumers:
+      - type: env_file
+        path: ./demo/mockapi/.env
+        keys: {user: API_KEY_ID, password: API_KEY_SECRET}
+    deploy: {type: hot_reload}
+    health: {url: http://localhost:9000/health, timeout_s: 10}
